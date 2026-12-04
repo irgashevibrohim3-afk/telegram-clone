@@ -1,0 +1,165 @@
+window.TC = window.TC || {};
+TC.App = (function() {
+  let currentScreen = null;
+  const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
+
+  function isMobile() {
+    return window.innerWidth <= 768;
+  }
+
+  async function init() {
+    TC.UI.init();
+    TC.Media.init();
+    TC.Notifications.init();
+    TC.Notifications.requestPermission();
+
+    const token = TC.Api.getToken();
+    if (token) {
+      showApp();
+    } else {
+      showAuth();
+    }
+
+    if ('serviceWorker' in navigator) {
+      navigator.serviceWorker.register('/sw.js').catch(() => {});
+    }
+  }
+
+  function showApp() {
+    document.getElementById('view-auth').classList.add('hidden');
+    document.getElementById('view-app').classList.remove('hidden');
+    if (isMobile()) {
+      switchScreen('mobile-chats');
+    }
+    TC.Chat.loadChats();
+    TC.Auth.initProfile();
+    TC.WS.connect();
+  }
+
+  function showAuth() {
+    document.getElementById('view-auth').classList.remove('hidden');
+    document.getElementById('view-app').classList.add('hidden');
+    TC.Api.clearToken();
+    TC.Storage.clearRefresh();
+  }
+
+  function logout() {
+    TC.Api.clearToken();
+    TC.Storage.clearRefresh();
+    if (TC.WS.ws) TC.WS.ws.close();
+    showAuth();
+  }
+
+  async function revokeAll() {
+    try {
+      await TC.Api.del('/sessions/all');
+      TC.UI.showToast(TC.I18n.t('all_sessions_revoked'));
+    } catch {}
+  }
+
+  function switchScreen(screenId) {
+    screens.forEach(s => {
+      const el = document.getElementById(s);
+      if (el) el.classList.toggle('active', s === screenId);
+    });
+    currentScreen = screenId;
+    if (screenId === 'mobile-chats') TC.Chat.loadChats();
+    if (screenId === 'mobile-contacts') TC.Chat.renderContacts();
+  }
+
+  function goBack() {
+    if (!isMobile()) return;
+    const order = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
+    const idx = order.indexOf(currentScreen);
+    if (idx > 0) switchScreen(order[idx - 1]);
+  }
+
+  window.addEventListener('storage', (e) => {
+    if (e.key === 'tc_theme') TC.UI.setTheme(e.newValue || 'system');
+    if (e.key === 'tc_lang') TC.I18n.set(e.newValue || 'ru');
+  });
+
+  document.getElementById('m-btn-logout')?.addEventListener('click', logout);
+
+  // Auth form handlers
+  document.getElementById('form-login')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const res = await TC.Api.post('/auth/login', {
+        username: fd.get('username'),
+        password: fd.get('password')
+      });
+      TC.Api.setToken(res.access_token);
+      TC.Storage.setRefresh(res.refresh_token);
+      showApp();
+    } catch (err) {
+      document.getElementById('login-error').style.display = 'block';
+      document.getElementById('login-error').textContent = err.message || TC.I18n.t('invalid_credentials');
+    }
+  });
+
+  document.getElementById('form-register')?.addEventListener('submit', async (e) => {
+    e.preventDefault();
+    const fd = new FormData(e.target);
+    try {
+      const res = await TC.Api.post('/auth/register', {
+        username: fd.get('username'),
+        password: fd.get('password'),
+        email: fd.get('email') || undefined,
+        phone: fd.get('phone') || undefined,
+        first_name: fd.get('first_name') || undefined,
+        last_name: fd.get('last_name') || undefined
+      });
+      TC.Api.setToken(res.access_token);
+      TC.Storage.setRefresh(res.refresh_token);
+      showApp();
+    } catch (err) {
+      document.getElementById('register-error').style.display = 'block';
+      document.getElementById('register-error').textContent = err.message || TC.I18n.t('error_unknown');
+    }
+  });
+
+  // Message send handlers
+  ['btn-send', 'm-btn-send'].forEach(id => {
+    const btn = document.getElementById(id);
+    const input = id === 'btn-send' ? document.getElementById('message-input') : document.getElementById('m-message-input');
+    if (!btn || !input) return;
+    btn.addEventListener('click', () => {
+      const text = input.value.trim();
+      if (!text) return;
+      TC.Messages.sendMessage(text);
+    });
+    input.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        const text = input.value.trim();
+        if (!text) return;
+        TC.Messages.sendMessage(text);
+      }
+    });
+    input.addEventListener('input', () => {
+      btn.disabled = !input.value.trim();
+      TC.Drafts.save(TC.Chat.currentChatId, input.value);
+    });
+  });
+
+  // New chat
+  document.getElementById('btn-new-chat')?.addEventListener('click', () => {
+    TC.App.switchScreen('mobile-contacts');
+  });
+
+  return {
+    init,
+    showApp,
+    showAuth,
+    logout,
+    revokeAll,
+    switchScreen,
+    goBack,
+    isMobile
+  };
+})();
+window.TC = TC;
+
+document.addEventListener('DOMContentLoaded', () => TC.App.init());

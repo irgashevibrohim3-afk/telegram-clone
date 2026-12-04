@@ -1,0 +1,106 @@
+window.TC = window.TC || {};
+TC.WS = (function() {
+  let ws = null;
+  let reconnectTimer = null;
+  let reconnectAttempts = 0;
+  const queue = [];
+
+  function wsUrl() {
+    const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    return `${proto}//${window.location.host}/ws?token=${TC.Api.getToken() || ''}`;
+  }
+
+  function connect() {
+    if (!TC.Api.getToken()) return;
+    try {
+      ws = new WebSocket(wsUrl());
+      ws.onopen = () => {
+        reconnectAttempts = 0;
+        while (queue.length) ws.send(queue.shift());
+      };
+      ws.onmessage = (e) => {
+        try {
+          const msg = JSON.parse(e.data);
+          TC.WS.handleEvent(msg);
+        } catch {}
+      };
+      ws.onclose = () => {
+        ws = null;
+        scheduleReconnect();
+      };
+      ws.onerror = () => { ws.close(); };
+    } catch {
+      scheduleReconnect();
+    }
+  }
+
+  function scheduleReconnect() {
+    if (reconnectTimer) clearTimeout(reconnectTimer);
+    reconnectAttempts++;
+    const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+    reconnectTimer = setTimeout(connect, delay);
+    TC.UI.showToast(`${TC.I18n.t('connection_lost')} (${reconnectAttempts})`);
+  }
+
+  function send(raw) {
+    if (ws && ws.readyState === WebSocket.OPEN) ws.send(JSON.stringify(raw));
+    else queue.push(JSON.stringify(raw));
+  }
+
+  function joinChat(chatId) {
+    send({ type: 'join_chat', payload: { chat_id: chatId } });
+  }
+
+  function sendTyping(chatId, typing = true) {
+    send({ type: 'typing', payload: { chat_id, typing } });
+  }
+
+  function sendMessage(chatId, text, replyTo) {
+    send({ type: 'send_message', payload: { chat_id: chatId, text, reply_to_message_id: replyTo } });
+  }
+
+  function handleEvent(msg) {
+    switch (msg.type) {
+      case 'new_message':
+        if (msg.payload.chat_id === TC.Chat.currentChatId) {
+          TC.Messages.loadMessages(TC.Chat.currentChatId);
+        }
+        TC.Notifications.playSound();
+        TC.Notifications.showNotification(msg.payload.sender_name || TC.I18n.t('notification_title'), msg.payload.text || TC.I18n.t('notification_body'));
+        TC.Chat.loadChats();
+        break;
+      case 'message_edited':
+      case 'message_deleted':
+        if (msg.payload.chat_id === TC.Chat.currentChatId) TC.Messages.loadMessages(TC.Chat.currentChatId);
+        break;
+      case 'user_typing':
+        TC.UI.showTyping(msg.payload.user_id, msg.payload.chat_id);
+        break;
+      case 'message_read':
+        TC.Chat.loadChats();
+        break;
+    }
+  }
+
+  function showTyping(userId, chatId) {
+    const el = document.getElementById('typing-indicator');
+    const mEl = document.getElementById('m-typing-indicator');
+    if (!el || !mEl) return;
+    el.classList.remove('hidden');
+    mEl.classList.remove('hidden');
+    setTimeout(() => {
+      el.classList.add('hidden');
+      mEl.classList.add('hidden');
+    }, 2000);
+  }
+
+  return {
+    connect,
+    joinChat,
+    sendTyping,
+    sendMessage,
+    handleEvent,
+    showTyping
+  };
+})();
+window.TC = TC;

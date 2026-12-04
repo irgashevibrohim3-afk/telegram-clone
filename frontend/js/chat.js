@@ -1,0 +1,172 @@
+window.TC = window.TC || {};
+TC.Chat = (function() {
+  let currentChatId = null;
+  let currentChatType = null;
+  let currentChatTitle = null;
+
+  const els = {
+    chatList: document.getElementById('chat-list'),
+    mChatList: document.getElementById('m-chat-list'),
+    chatSearch: document.getElementById('chat-search'),
+    mChatSearch: document.getElementById('m-chat-search'),
+    chatWindow: document.getElementById('chat-window'),
+    chatEmpty: document.getElementById('chat-empty'),
+    chatTitle: document.getElementById('chat-title'),
+    chatSubtitle: document.getElementById('chat-subtitle'),
+    chatAvatar: document.getElementById('chat-avatar'),
+    mChatTitle: document.getElementById('m-chat-title'),
+    mChatAvatar: document.getElementById('m-chat-avatar'),
+    newChatBtn: document.getElementById('btn-new-chat'),
+    mCompose: document.getElementById('m-btn-compose'),
+    mBack: document.getElementById('m-btn-back'),
+    mBackContacts: document.getElementById('m-btn-back-contacts'),
+    mContacts: document.getElementById('mobile-contacts'),
+    mContactSearch: document.getElementById('m-contacts-search'),
+    mContactList: document.getElementById('m-contact-list'),
+    mChats: document.getElementById('mobile-chats'),
+    mChat: document.getElementById('mobile-chat'),
+    badge: document.getElementById('badge-unread'),
+  };
+
+  async function loadChats() {
+    try {
+      const chats = await TC.Api.get('/chats');
+      renderChatList(chats);
+      TC.Notifications.setUnreadTotal(chats.reduce((sum, c) => sum + (c.unread_count || 0), 0));
+    } catch (err) {
+      console.error(err);
+    }
+  }
+
+  function timeStr(iso) {
+    if (!iso) return '';
+    const d = new Date(iso);
+    return d.toLocaleTimeString(TC.I18n.current === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+  }
+
+  function renderChatList(chats) {
+    const container = els.chatList;
+    const mContainer = els.mChatList;
+    if (!container || !mContainer) return;
+    container.innerHTML = '';
+    mContainer.innerHTML = '';
+    let unreadTotal = 0;
+
+    chats.forEach(c => {
+      unreadTotal += (c.unread_count || 0);
+      const title = c.title || (c.type === 'private' ? TC.I18n.t('chat_type_private') : '');
+      const avatar = c.type === 'private' ? '👤' : c.type === 'group' ? '👥' : '📢';
+      const item = document.createElement('div');
+      item.className = 'chat-item' + (c.id === currentChatId ? ' active' : '');
+      item.dataset.chatId = c.id;
+      item.innerHTML = `
+        <div class="chat-item-avatar">${c.photo_url ? `<img src="${c.photo_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>` : avatar}</div>
+        <div class="chat-item-info">
+          <div class="chat-item-header">
+            <div class="chat-item-title">${TC.UI.escapeHtml(title)}</div>
+            <div class="chat-item-time">${timeStr(c.last_message_at)}</div>
+          </div>
+          <div class="chat-item-preview">
+            <div class="chat-item-text">${TC.UI.escapeHtml(c.last_message_preview || TC.I18n.t('no_messages'))}</div>
+            ${c.unread_count > 0 ? `<div class="chat-item-unread">${c.unread_count}</div>` : ''}
+          </div>
+        </div>
+      `;
+      item.addEventListener('click', () => openChat(c.id, c.type, title));
+      container.appendChild(item);
+
+      const mItem = item.cloneNode(true);
+      mItem.addEventListener('click', () => {
+        openChat(c.id, c.type, title);
+        TC.App.switchScreen('mobile-chat');
+      });
+      mContainer.appendChild(mItem);
+    });
+
+    if (els.badge) {
+      els.badge.textContent = unreadTotal;
+      els.badge.classList.toggle('hidden', unreadTotal === 0);
+    }
+    TC.Notifications.setUnreadTotal(unreadTotal);
+  }
+
+  async function openChat(chatId, type, title) {
+    currentChatId = chatId;
+    currentChatType = type;
+    currentChatTitle = title;
+    TC.Messages.messagesOffset = 0;
+    TC.Messages.hasMore = true;
+    TC.Messages.loading = false;
+
+    if (els.chatWindow) els.chatWindow.classList.remove('hidden');
+    if (els.chatEmpty) els.chatEmpty.classList.add('hidden');
+    if (els.chatTitle) els.chatTitle.textContent = title || '';
+    if (els.mChatTitle) els.mChatTitle.textContent = title || '';
+    if (els.chatSubtitle) els.chatSubtitle.textContent = type === 'private' ? TC.I18n.t('online') : '';
+    if (els.chatAvatar) els.chatAvatar.textContent = type === 'private' ? '👤' : type === 'group' ? '👥' : '📢';
+    if (els.mChatAvatar) els.mChatAvatar.textContent = type === 'private' ? '👤' : type === 'group' ? '👥' : '📢';
+
+    document.querySelectorAll('.chat-item').forEach(el => {
+      el.classList.toggle('active', parseInt(el.dataset.chatId) === chatId);
+    });
+
+    await TC.Messages.loadMessages(chatId);
+    TC.Drafts.renderDraft(chatId);
+    TC.WS.joinChat(chatId);
+  }
+
+  async function createChat(type, title, participantIds) {
+    try {
+      const chat = await TC.Api.post('/chats', { type, title, participant_ids: participantIds });
+      await loadChats();
+      openChat(chat.id, chat.type, chat.title);
+      TC.App.switchScreen(TC.App.isMobile() ? 'mobile-chat' : 'app');
+    } catch (err) {
+      alert(err.message || TC.I18n.t('error_unknown'));
+    }
+  }
+
+  async function searchUsers(q) {
+    try {
+      return await TC.Api.get(`/users/search?q=${encodeURIComponent(q)}`);
+    } catch { return []; }
+  }
+
+  async function renderContacts(filter = '') {
+    try {
+      const users = await TC.Api.get(`/users/search?q=${encodeURIComponent(filter)}`);
+      const list = document.getElementById('m-contact-list');
+      if (!list) return;
+      list.innerHTML = '';
+      users.forEach(u => {
+        const item = document.createElement('div');
+        item.className = 'chat-item';
+        item.innerHTML = `
+          <div class="chat-item-avatar">${u.avatar_url ? `<img src="${u.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>` : '👤'}</div>
+          <div class="chat-item-info">
+            <div class="chat-item-header">
+              <div class="chat-item-title">${TC.UI.escapeHtml(`${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username)}</div>
+              <div class="chat-item-time">${u.is_online ? TC.I18n.t('online_now') : TC.I18n.t('seen_recently')}</div>
+            </div>
+            <div class="chat-item-preview">
+              <div class="chat-item-text">@${TC.UI.escapeHtml(u.username)}</div>
+            </div>
+          </div>
+        `;
+        item.addEventListener('click', () => createChat('private', undefined, [u.id]));
+        list.appendChild(item);
+      });
+    } catch {}
+  }
+
+  return {
+    loadChats,
+    openChat,
+    createChat,
+    searchUsers,
+    renderContacts,
+    get currentChatId() { return currentChatId; },
+    get currentChatType() { return currentChatType; }
+  };
+})();
+window.TC = TC;

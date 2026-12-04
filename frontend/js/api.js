@@ -1,0 +1,82 @@
+window.TC = window.TC || {};
+TC.Api = (function() {
+  const BASE = window.location.origin;
+
+  function getToken() { return TC.Storage.getToken(); }
+  function setToken(token) { TC.Storage.setToken(token); }
+  function clearToken() { TC.Storage.clearToken(); }
+
+  async function request(path, options = {}) {
+    const url = path.startsWith('http') ? path : `${BASE}${path}`;
+    const headers = { ...options.headers };
+    const token = getToken();
+    if (token) headers.Authorization = `Bearer ${token}`;
+
+    let res = await fetch(url, { ...options, headers });
+
+    if (res.status === 401 && token && !options._retry) {
+      const refresh = TC.Storage.getRefresh();
+      if (refresh) {
+        try {
+          const rr = await fetch(`${BASE}/auth/refresh`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ refresh_token: refresh })
+          });
+          if (rr.ok) {
+            const data = await rr.json();
+            setToken(data.access_token);
+            TC.Storage.setRefresh(data.refresh_token);
+            headers.Authorization = `Bearer ${data.access_token}`;
+            res = await fetch(url, { ...options, headers, _retry: true });
+          } else {
+            clearToken();
+            TC.Storage.clearRefresh();
+            location.hash = '#auth';
+            throw new Error(TC.I18n.t('error_auth'));
+          }
+        } catch {
+          clearToken();
+          TC.Storage.clearRefresh();
+          location.hash = '#auth';
+          throw new Error(TC.I18n.t('error_auth'));
+        }
+      } else {
+        clearToken();
+        location.hash = '#auth';
+        throw new Error(TC.I18n.t('error_auth'));
+      }
+    }
+
+    if (!res.ok) {
+      let detail = '';
+      try { detail = (await res.json()).detail || ''; } catch {}
+      if (!detail) detail = await res.text().catch(() => '');
+      const err = new Error(detail || `HTTP ${res.status}`);
+      err.status = res.status;
+      throw err;
+    }
+
+    if (res.status === 204) return null;
+    const ct = res.headers.get('content-type') || '';
+    if (ct.includes('application/json')) return res.json();
+    return res.text();
+  }
+
+  return {
+    get(path, headers = {}) { return request(path, { method: 'GET', headers }); },
+    post(path, body, headers = {}) {
+      if (body instanceof FormData) return request(path, { method: 'POST', body, headers });
+      return request(path, { method: 'POST', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    },
+    patch(path, body, headers = {}) {
+      return request(path, { method: 'PATCH', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    },
+    del(path, headers = {}) { return request(path, { method: 'DELETE', headers }); },
+    put(path, body, headers = {}) {
+      return request(path, { method: 'PUT', headers: { 'Content-Type': 'application/json', ...headers }, body: JSON.stringify(body) });
+    },
+    setToken, clearToken, getToken
+  };
+})();
+window.TC = TC;

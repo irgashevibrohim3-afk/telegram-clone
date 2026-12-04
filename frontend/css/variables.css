@@ -1,0 +1,186 @@
+:root {
+  --tg-bg: #f0f2f5;
+  --tg-sidebar: #ffffff;
+  --tg-chat: #ffffff;
+  --tg-header: #ffffff;
+  --tg-text: #000000;
+  --tg-text-secondary: #6a6a6a;
+  --tg-text-muted: #9a9a9a;
+  --tg-border: #e0e0e0;
+  --tg-accent: #2298f5;
+  --tg-accent-hover: #1c85d4;
+  --tg-bubble-me: #dcf8c6;
+  --tg-bubble-me-hover: #c4e6ad;
+  --tg-bubble-other: #ffffff;
+  --tg-bubble-other-hover: #f2f2f2;
+  --tg-bubble-system: #e8e8e8;
+  --tg-time: #9a9a9a;
+  --tg-status-sent: #9a9a9a;
+  --tg-status-delivered: #00a884;
+  --tg-status-read: #00a884;
+  --tg-input-bg: #ffffff;
+  --tg-input-border: #c7c7c7;
+  --tg-input-focus: #2298f5;
+  --tg-btn-text: #000000;
+  --tg-card-bg: #ffffff;
+  --tg-shadow: 0 2px 8px rgba(0,0,0,0.08);
+  --tg-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;
+  --tg-radius: 12px;
+  --tg-radius-sm: 8px;
+}
+
+[data-theme="dark"] {
+  --tg-bg: #1a1a1b;
+  --tg-sidebar: #252526;
+  --tg-chat: #1a1a1b;
+  --tg-header: #252526;
+  --tg-text: #ffffff;
+  --tg-text-secondary: #b3b3b3;
+  --tg-text-muted: #7a7a7a;
+  --tg-border: #3a3a3c;
+  --tg-accent: #2298f5;
+  --tg-accent-hover: #3aa6f7;
+  --tg-bubble-me: #2e5c7a;
+  --tg-bubble-me-hover: #3a6f90;
+  --tg-bubble-other: #2a2a2b;
+  --tg-bubble-other-hover: #333334;
+  --tg-bubble-system: #3a3a3c;
+  --tg-time: #7a7a7a;
+  --tg-status-sent: #7a7a7a;
+  --tg-status-delivered: #00a884;
+  --tg-status-read: #00a884;
+  --tg-input-bg: #2a2a2b;
+  --tg-input-border: #4a4a4c;
+  --tg-input-focus: #2298f5;
+  --tg-btn-text: #ffffff;
+  --tg-card-bg: #2a2a2b;
+  --tg-shadow: 0 2px 8px rgba(0,0,0,0.3);
+}
+
+* {
+  box-sizing: border-box;
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  font-family: var(--tg-font);
+  background: var(--tg-bg);
+  color: var(--tg-text);
+  height: 100%;
+  overflow-x: hidden;
+  -webkit-tap-highlight-color: transparent;
+}
+
+a, button {
+  color: inherit;
+  cursor: pointer;
+}
+
+button {
+  border: none;
+  background: none;
+  font-family: inherit;
+}
+
+input, select, textarea {
+  font-family: inherit;
+  background: transparent;
+  border: none;
+  outline: none;
+  color: inherit;
+}
+
+.hidden { display: none !important; }
+.visible { display: block !important; }
+
+.btn {
+  padding: 8px 16px;
+  border-radius: var(--tg-radius-sm);
+  font-size: 14px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: background 0.15s, opacity 0.15s;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+}
+
+.btn:active { transform: scale(0.98); }
+.btn:disabled { opacity: 0.5; cursor: not-allowed; }
+
+.btn-primary {
+  background: var(--tg-accent);
+  color: #ffffff;
+}
+.btn-primary:hover:not(:disabled) { background: var(--tg-accent-hover); }
+.btn-primary:disabled { background: #9cc3f0; }
+
+.btn-secondary {
+  background: var(--tg-border);
+  color: var(--tg-text);
+}
+.btn-secondary:hover { background: var(--tg-text-muted); }
+
+.btn-block { width: 100%; }
+
+.icon-btn {
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  color: var(--tg-text-secondary);
+  transition: background 0.15s, color 0.15s;
+}
+.icon-btn:hover { background: var(--tg-border); color: var(--tg-text); }
+.icon-btn:active { transform: scale(0.9); }
+
+.link {
+  background: none;
+  border: none;
+  color: var(--tg-accent);
+  cursor: pointer;
+  padding: 0;
+  font-size: 14px;
+}
+.link:hover { text-decoration: underline; }
+
+.form-group { margin-bottom: 14px; }
+.form-group label {
+  display: block;
+  font-size: 13px;
+  color: var(--tg-text-secondary);
+  margin-bottom: 6px;
+}
+.form-group input {
+  width: 100%;
+  padding: 10px 12px;
+  border: 1px solid var(--tg-input-border);
+  border-radius: var(--tg-radius-sm);
+  background: var(--tg-input-bg);
+  color: var(--tg-text);
+  font-size: 15px;
+}
+.form-group input:focus { border-color: var(--tg-input-focus); }
+
+.form-error {
+  color: #e74c3c;
+  font-size: 12px;
+  margin-top: 4px;
+}
+
+.badge {
+  background: var(--tg-accent);
+  color: #ffffff;
+  font-size: 11px;
+  padding: 2px 6px;
+  border-radius: 10px;
+  font-weight: 700;
+}
+
+.empty-icon { font-size: 64px; margin-bottom: 16px; }
+.empty-text { color: var(--tg-text-muted); font-size: 16px; text-align: center; }

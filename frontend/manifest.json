@@ -1,0 +1,25 @@
+{
+  "name": "TelegramClone",
+  "short_name": "TelegramClone",
+  "description": "Мессенджер в стиле Telegram на FastAPI + vanilla JS",
+  "start_url": "/",
+  "display": "standalone",
+  "orientation": "portrait",
+  "background_color": "#ffffff",
+  "theme_color": "#2298f5",
+  "lang": "ru",
+  "categories": ["communication", "social"],
+  "icons": [
+    {
+      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%232298f5'/><text x='50' y='60' font-family='Arial' font-size='50' text-anchor='middle' fill='%23ffffff'>T</text></svg>",
+      "sizes": "192x192",
+      "type": "image/svg+xml",
+      "purpose": "any maskable"
+    },
+    {
+      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%232298f5'/><text x='50' y='60' font-family='Arial' font-size='50' text-anchor='middle' fill='%23ffffff'>T</text></svg>",
+      "sizes": "512x512",
+      "type": "image/svg+xml"
+    }
+  ]
+}

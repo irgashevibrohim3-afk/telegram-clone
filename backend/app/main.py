@@ -1,0 +1,106 @@
+from contextlib import asynccontextmanager
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+import os
+
+from app.config import settings
+from app.database import engine, init_db
+from app.deps import get_current_user_ws
+from app.websocket.manager import manager
+from app.websocket.events import make_event, EVENT_ERROR
+
+from app.routers import auth, users, chats, messages, media, sessions, subscriptions, health
+
+
+@asynccontextmanager
+async def lifespan(app: FastAPI):
+    await init_db()
+    yield
+    await engine.dispose()
+
+
+app = FastAPI(
+    title=settings.APP_NAME,
+    version="1.0.0",
+    lifespan=lifespan,
+)
+
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=settings.CORS_ORIGINS_LIST,
+    allow_credentials=True,
+    allow_methods=["*"],
+    allow_headers=["*"],
+)
+
+os.makedirs(settings.LOCAL_MEDIA_DIR, exist_ok=True)
+
+app.include_router(health.router)
+app.include_router(auth.router)
+app.include_router(users.router)
+app.include_router(chats.router)
+app.include_router(messages.router)
+app.include_router(media.router)
+app.include_router(sessions.router)
+app.include_router(subscriptions.router)
+
+# Mount статики ПОСЛЕ роутеров: иначе StaticFiles перехватывает POST /media/upload
+app.mount("/media", StaticFiles(directory=settings.LOCAL_MEDIA_DIR), name="media")
+
+# Фронтенд отдаётся тем же сервером (прод-режим, например Render).
+# Локально в Docker фронт раздаёт nginx — директории нет, mount не создаётся.
+_frontend_dir = os.getenv("FRONTEND_DIR", "")
+if _frontend_dir and os.path.isdir(_frontend_dir):
+    app.mount("/", StaticFiles(directory=_frontend_dir, html=True), name="frontend")
+
+
+@app.websocket("/ws")
+async def websocket_endpoint(
+    websocket: WebSocket,
+    token: str = Depends(get_current_user_ws),
+):
+    user = token
+    await manager.connect(websocket, user.id)
+
+    try:
+        while True:
+            data = await websocket.receive_text()
+            import json
+            try:
+                msg = json.loads(data)
+            except json.JSONDecodeError:
+                await websocket.send_text(json.dumps(make_event(EVENT_ERROR, {"message": "Неверный JSON"})))
+                continue
+
+            event_type = msg.get("type")
+            payload = msg.get("payload", {})
+
+            if event_type == "join_chat":
+                chat_id = payload.get("chat_id")
+                if chat_id:
+                    manager.join_chat(websocket, chat_id)
+                    await websocket.send_text(json.dumps(
+                        make_event("joined_chat", {"chat_id": chat_id}), ensure_ascii=False
+                    ))
+
+            elif event_type == "leave_chat":
+                chat_id = payload.get("chat_id")
+                if chat_id:
+                    manager.leave_chat(websocket, chat_id)
+
+            elif event_type == "ping":
+                await websocket.send_text(json.dumps(
+                    make_event("pong", {}), ensure_ascii=False
+                ))
+
+            else:
+                await websocket.send_text(json.dumps(
+                    make_event(EVENT_ERROR, {"message": f"Неизвестное событие: {event_type}"}),
+                    ensure_ascii=False
+                ))
+
+    except WebSocketDisconnect:
+        manager.disconnect(websocket, user.id)
+    except Exception:
+        manager.disconnect(websocket, user.id)

@@ -1,0 +1,179 @@
+.message {
+  display: flex;
+  margin-bottom: 2px;
+  position: relative;
+  animation: fadeIn 0.2s ease;
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+.message.me {
+  flex-direction: row-reverse;
+  align-items: flex-end;
+}
+
+.message.other {
+  align-items: flex-start;
+}
+
+.message-bubble {
+  max-width: 70%;
+  padding: 8px 12px;
+  border-radius: var(--tg-radius);
+  font-size: 15px;
+  line-height: 1.4;
+  position: relative;
+  word-wrap: break-word;
+  white-space: pre-wrap;
+}
+
+.message.me .message-bubble {
+  background: var(--tg-bubble-me);
+  color: #000000;
+  border-bottom-right-radius: 4px;
+}
+
+.message.other .message-bubble {
+  background: var(--tg-bubble-other);
+  color: var(--tg-text);
+  border-bottom-left-radius: 4px;
+}
+
+.message.me .message-bubble:hover { background: var(--tg-bubble-me-hover); }
+.message.other .message-bubble:hover { background: var(--tg-bubble-other-hover); }
+
+.message-system {
+  align-self: center;
+  margin: 8px 0;
+}
+.message-system .message-bubble {
+  background: var(--tg-bubble-system);
+  color: var(--tg-text-muted);
+  font-size: 13px;
+  max-width: 90%;
+  text-align: center;
+}
+
+.message-time {
+  font-size: 11px;
+  color: var(--tg-time);
+  margin: 2px 6px 0 0;
+  white-space: nowrap;
+}
+.message.me .message-time { margin-right: 0; margin-left: 6px; }
+
+.message-status {
+  font-size: 12px;
+  margin-left: 4px;
+  color: var(--tg-status-sent);
+}
+.message-status.sent { color: var(--tg-status-sent); }
+.message-status.delivered { color: var(--tg-status-delivered); }
+.message-status.read { color: var(--tg-status-read); }
+
+.message.edited::after {
+  content: " (изменено)";
+  font-size: 11px;
+  color: var(--tg-text-muted);
+  margin-left: 4px;
+}
+
+.message.deleted .message-bubble {
+  color: var(--tg-text-muted);
+  font-style: italic;
+  background: transparent;
+}
+
+.message.reply {
+  border-left: 3px solid var(--tg-accent);
+  padding-left: 8px;
+}
+
+.reactions {
+  display: flex;
+  gap: 4px;
+  margin-top: 4px;
+  font-size: 14px;
+}
+.reaction-item {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  font-size: 12px;
+  padding: 2px 6px;
+  border: 1px solid var(--tg-border);
+  border-radius: 10px;
+  background: var(--tg-input-bg);
+}
+.reaction-item.me { border-color: var(--tg-accent); color: var(--tg-accent); }
+.reaction-count { font-weight: 700; }
+
+.media-preview {
+  margin-top: 6px;
+  border-radius: var(--tg-radius-sm);
+  overflow: hidden;
+  max-width: 200px;
+  max-height: 200px;
+  background: #000;
+}
+.media-preview img { width: 100%; height: auto; display: block; }
+.media-preview video { width: 100%; height: auto; display: block; }
+
+.file-msg {
+  margin-top: 6px;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 8px 10px;
+  background: var(--tg-bubble-other-hover);
+  border-radius: var(--tg-radius-sm);
+  font-size: 13px;
+  max-width: 240px;
+}
+.file-msg.me { margin-left: auto; }
+.file-icon { font-size: 20px; }
+.file-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; flex: 1; min-width: 0; }
+.file-size { font-size: 11px; color: var(--tg-text-muted); }
+
+.reply-preview {
+  margin-top: 6px;
+  padding: 6px 8px;
+  background: var(--tg-border);
+  border-radius: var(--tg-radius-sm);
+  font-size: 13px;
+  border-left: 3px solid var(--tg-accent);
+  max-width: 200px;
+}
+.reply-preview b { display: block; font-size: 11px; color: var(--tg-text-muted); margin-bottom: 2px; }
+
+.upload-progress {
+  position: absolute;
+  inset: 0;
+  background: rgba(0,0,0,0.3);
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  border-radius: var(--tg-radius);
+  font-size: 12px;
+  z-index: 5;
+}
+.upload-progress bar {
+  width: 80%;
+  height: 6px;
+  background: rgba(255,255,255,0.3);
+  border-radius: 3px;
+  margin-top: 6px;
+  overflow: hidden;
+}
+.upload-progress bar fill {
+  display: block;
+  height: 100%;
+  background: #fff;
+  width: 0%;
+  transition: width 0.1s;
+}

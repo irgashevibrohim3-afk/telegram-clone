@@ -1,0 +1,46 @@
+# Render Blueprint: бесплатный веб-сервис + бесплатная PostgreSQL
+# Деплой: New → Blueprint → выбрать репозиторий (Render сам найдёт этот файл)
+services:
+  - type: web
+    name: telegram-clone
+    runtime: docker
+    plan: free
+    dockerfilePath: ./Dockerfile
+    dockerContext: .
+    healthCheckPath: /health
+    envVars:
+      - key: APP_ENV
+        value: production
+      - key: APP_DEBUG
+        value: "false"
+      - key: SECRET_KEY
+        generateValue: true
+      - key: ARGON2_SECRET
+        generateValue: true
+      - key: STORAGE_BACKEND
+        value: local
+      - key: LOCAL_MEDIA_DIR
+        value: /app/media
+      - key: USE_REDIS_PUBSUB
+        value: "false"
+      - key: CORS_ORIGINS
+        value: "*"
+      - key: FRONTEND_DIR
+        value: /app/frontend
+      - key: RATE_LIMIT_LOGIN
+        value: 5/minute
+      - key: RATE_LIMIT_REGISTER
+        value: 3/minute
+      - key: RATE_LIMIT_MESSAGE
+        value: 30/minute
+      # Render сам подставит строку подключения к базе ниже
+      - key: DATABASE_URL
+        fromDatabase:
+          name: telegram-clone-db
+          property: connectionString
+
+databases:
+  - name: telegram-clone-db
+    databaseName: telegram_clone
+    user: telegram
+    plan: free

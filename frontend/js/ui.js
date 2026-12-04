@@ -1,0 +1,148 @@
+window.TC = window.TC || {};
+TC.UI = {
+  contextMenu: { el: null, messageId: null, x: 0, y: 0 },
+  init() {
+    this.initTheme();
+    this.initMobileNav();
+    this.initContextMenu();
+    this.initModals();
+    this.initTypingIndicator();
+  },
+  initTheme() {
+    const theme = TC.Storage.getTheme();
+    document.documentElement.setAttribute('data-theme', theme);
+    const sel = document.getElementById('settings-theme');
+    if (sel) sel.value = theme;
+  },
+  setTheme(theme) {
+    document.documentElement.setAttribute('data-theme', theme);
+    TC.Storage.setTheme(theme);
+  },
+  initMobileNav() {
+    const backs = document.querySelectorAll('.back-btn');
+    backs.forEach(btn => btn.addEventListener('click', () => TC.App.goBack()));
+    document.getElementById('m-btn-compose')?.addEventListener('click', () => TC.App.switchScreen('mobile-contacts'));
+    document.getElementById('m-btn-back-contacts')?.addEventListener('click', () => TC.App.switchScreen('mobile-chats'));
+    document.getElementById('m-btn-back-profile')?.addEventListener('click', () => TC.App.switchScreen('mobile-chats'));
+    const mContactSearch = document.getElementById('m-contacts-search');
+    if (mContactSearch) {
+      mContactSearch.addEventListener('input', (e) => TC.Chat.renderContacts(e.target.value));
+    }
+  },
+  initContextMenu() {
+    const menu = document.getElementById('context-menu');
+    const mMenu = document.getElementById('m-context-menu');
+    const hide = () => {
+      menu.classList.add('hidden');
+      mMenu.classList.add('hidden');
+    };
+    document.addEventListener('click', hide);
+    document.addEventListener('scroll', hide);
+    [menu, mMenu].forEach(el => {
+      el.addEventListener('click', (e) => {
+        const action = e.target.dataset.action;
+        if (!action) return;
+        hide();
+        if (action === 'cancel') return;
+        TC.UI.handleContextAction(action);
+      });
+    });
+    document.addEventListener('contextmenu', (e) => {
+      const msg = e.target.closest('.message');
+      if (!msg) return;
+      e.preventDefault();
+      this.showContextMenu(msg.dataset.messageId, e.clientX, e.clientY);
+    });
+    let pressTimer;
+    document.addEventListener('touchstart', (e) => {
+      const msg = e.target.closest('.message');
+      if (!msg) return;
+      pressTimer = setTimeout(() => {
+        this.showContextMenu(msg.dataset.messageId, e.touches[0].clientX, e.touches[0].clientY, true);
+      }, 600);
+    }, { passive: true });
+    document.addEventListener('touchend', () => clearTimeout(pressTimer));
+    document.addEventListener('touchmove', () => clearTimeout(pressTimer));
+  },
+  showContextMenu(messageId, x, y, mobile = false) {
+    const menu = mobile ? document.getElementById('m-context-menu') : document.getElementById('context-menu');
+    if (!menu) return;
+    this.contextMenu.messageId = messageId;
+    menu.style.left = `${x}px`;
+    menu.style.top = `${y}px`;
+    menu.classList.remove('hidden');
+  },
+  handleContextAction(action) {
+    const id = this.contextMenu.messageId;
+    if (!id) return;
+    switch (action) {
+      case 'reply': TC.Messages.replyTo(id); break;
+      case 'edit': TC.Messages.edit(id); break;
+      case 'delete': TC.Messages.deleteMessage(id, false); break;
+      case 'delete_for_all': TC.Messages.deleteMessage(id, true); break;
+      case 'forward': TC.Messages.forward(id); break;
+      case 'pin': TC.Messages.pin(id); break;
+      case 'copy': TC.Messages.copy(id); break;
+    }
+  },
+  initModals() {
+    document.getElementById('btn-settings')?.addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.remove('hidden');
+    });
+    document.getElementById('modal-close')?.addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.add('hidden');
+    });
+    document.getElementById('modal-backdrop')?.addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.add('hidden');
+    });
+    document.getElementById('settings-theme')?.addEventListener('change', (e) => this.setTheme(e.target.value));
+    document.getElementById('settings-language')?.addEventListener('change', (e) => TC.I18n.set(e.target.value));
+    document.getElementById('settings-change-password')?.addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.add('hidden');
+      document.getElementById('modal-password').classList.remove('hidden');
+    });
+    document.getElementById('modal-password-close')?.addEventListener('click', () => {
+      document.getElementById('modal-password').classList.add('hidden');
+    });
+    document.getElementById('modal-password-backdrop')?.addEventListener('click', () => {
+      document.getElementById('modal-password').classList.add('hidden');
+    });
+    document.getElementById('form-password-change')?.addEventListener('submit', async (e) => {
+      e.preventDefault();
+      const fd = new FormData(e.target);
+      try {
+        await TC.Api.post('/users/me/password', { old_password: fd.get('old_password'), new_password: fd.get('new_password') });
+        alert(TC.I18n.t('password_changed'));
+        document.getElementById('modal-password').classList.add('hidden');
+        e.target.reset();
+      } catch (err) {
+        alert(err.message || TC.I18n.t('error_unknown'));
+      }
+    });
+  },
+  initTypingIndicator() {
+    ['message-input', 'm-message-input'].forEach(id => {
+      const el = document.getElementById(id);
+      if (!el) return;
+      let timer;
+      el.addEventListener('input', () => {
+        clearTimeout(timer);
+        TC.WS.sendTyping(TC.Chat.currentChatId);
+        timer = setTimeout(() => TC.WS.sendTyping(TC.Chat.currentChatId, false), 2000);
+      });
+    });
+  },
+  showToast(msg) {
+    const toast = document.createElement('div');
+    toast.textContent = msg;
+    toast.style.cssText = 'position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;z-index:3000;white-space:nowrap;';
+    document.body.appendChild(toast);
+    setTimeout(() => toast.remove(), 2000);
+  },
+  escapeHtml(text) {
+    const div = document.createElement('div');
+    div.textContent = text;
+    return div.innerHTML;
+  }
+};
+window.TC = TC;

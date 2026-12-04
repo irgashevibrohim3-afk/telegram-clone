@@ -1,0 +1,19 @@
+# Секреты (их задаёт Render через envVars, не через файл)
+.env
+
+# macOS
+.DS_Store
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.venv/
+venv/
+
+# Загруженные файлы (локальные)
+media/*
+!media/.gitkeep
+
+# Тесты
+node_modules/

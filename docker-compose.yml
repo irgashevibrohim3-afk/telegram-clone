@@ -1,0 +1,65 @@
+services:
+  postgres:
+    image: postgres:16-alpine
+    environment:
+      POSTGRES_ROOT_PASSWORD: rootpassword
+      POSTGRES_DB: telegram_clone
+      POSTGRES_USER: telegram
+      POSTGRES_PASSWORD: telegram_password
+    ports:
+      - "5432:5432"
+    volumes:
+      - pg_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U telegram -d telegram_clone"]
+      interval: 5s
+      timeout: 5s
+      retries: 30
+
+  redis:
+    image: redis:7-alpine
+    ports:
+      - "6379:6379"
+
+  backend:
+    build: ./backend
+    depends_on:
+      postgres:
+        condition: service_healthy
+      redis:
+        condition: service_started
+    environment:
+      DB_HOST: postgres
+      DB_PORT: 5432
+      DB_USER: telegram
+      DB_PASSWORD: telegram_password
+      DB_NAME: telegram_clone
+      SECRET_KEY: dev-secret-key-change-me-in-production
+      ARGON2_SECRET: dev-argon2-secret
+      APP_ENV: development
+      APP_DEBUG: false
+      STORAGE_BACKEND: local
+      LOCAL_MEDIA_DIR: /app/media
+      REDIS_URL: redis://redis:6379/0
+      USE_REDIS_PUBSUB: false
+      CORS_ORIGINS: http://localhost:3000
+      RATE_LIMIT_LOGIN: 5/minute
+      RATE_LIMIT_REGISTER: 3/minute
+      RATE_LIMIT_MESSAGE: 30/minute
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./media:/app/media
+
+  frontend:
+    image: nginx:alpine
+    depends_on:
+      - backend
+    ports:
+      - "3000:80"
+    volumes:
+      - ./frontend:/usr/share/nginx/html:ro
+      - ./frontend/nginx.conf:/etc/nginx/conf.d/default.conf:ro
+
+volumes:
+  pg_data:
