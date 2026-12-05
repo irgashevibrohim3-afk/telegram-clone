@@ -82,6 +82,26 @@ TC.App = (function() {
   document.getElementById('m-btn-logout')?.addEventListener('click', logout);
 
   // Auth form handlers
+  // Переключение вкладок «Войти» / «Регистрация» / «Создать» / «Войти (ссылка)»
+  function switchAuthTab(tab) {
+    document.querySelectorAll('.auth-tab').forEach(t => {
+      t.classList.toggle('active', t.dataset.tab === tab);
+    });
+    const loginForm = document.getElementById('form-login');
+    const registerForm = document.getElementById('form-register');
+    if (loginForm) loginForm.classList.toggle('hidden', tab !== 'login');
+    if (registerForm) registerForm.classList.toggle('hidden', tab !== 'register');
+    const loginErr = document.getElementById('login-error');
+    if (loginErr) loginErr.style.display = 'none';
+    const regErr = document.getElementById('register-error');
+    if (regErr) regErr.style.display = 'none';
+  }
+
+  // Любая кнопка с data-tab (вкладки сверху и ссылки «Создать»/«Войти» снизу)
+  document.querySelectorAll('[data-tab]').forEach(btn => {
+    btn.addEventListener('click', () => switchAuthTab(btn.dataset.tab));
+  });
+
   document.getElementById('form-login')?.addEventListener('submit', async (e) => {
     e.preventDefault();
     const fd = new FormData(e.target);
