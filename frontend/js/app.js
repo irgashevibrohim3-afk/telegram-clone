@@ -1,6 +1,7 @@
 window.TC = window.TC || {};
 TC.App = (function() {
   let currentScreen = null;
+  let swReloaded = false;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
@@ -21,7 +22,22 @@ TC.App = (function() {
     }
 
     if ('serviceWorker' in navigator) {
-      navigator.serviceWorker.register('/sw.js').catch(() => {});
+      // updateViaCache: 'none' — проверять обновления sw.js всегда по сети,
+      // не брать его из HTTP-кэша (иначе старая версия живёт до суток).
+      const hadController = !!navigator.serviceWorker.controller;
+      navigator.serviceWorker
+        .register('/sw.js', { updateViaCache: 'none' })
+        .then((reg) => {
+          reg.update().catch(() => {});
+          navigator.serviceWorker.addEventListener('controllerchange', () => {
+            // Пришла более новая версия SW — перезагружаемся один раз,
+            // чтобы точно открылась свежая версия фронтенда.
+            if (!hadController || swReloaded) return;
+            swReloaded = true;
+            window.location.reload();
+          });
+        })
+        .catch(() => {});
     }
   }
 

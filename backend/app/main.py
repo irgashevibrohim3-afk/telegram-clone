@@ -34,6 +34,23 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# Статика всегда перепроверяется с сервером (ETag/304).
+# Без этого браузер держит старые JS/CSS до недели и правки
+# на сервере не доходят до пользователя (а Service Worker — ещё дольше).
+_NO_CACHE_SUFFIXES = (".js", ".css", ".html", ".json", ".webmanifest")
+_NO_CACHE_PATHS = {"/", "/index.html", "/sw.js", "/manifest.json"}
+
+
+@app.middleware("http")
+async def disable_static_cache(request, call_next):
+    response = await call_next(request)
+    path = request.url.path
+    if path in _NO_CACHE_PATHS or path.endswith(_NO_CACHE_SUFFIXES):
+        response.headers["Cache-Control"] = "no-cache, must-revalidate"
+        response.headers["Pragma"] = "no-cache"
+        response.headers["Expires"] = "0"
+    return response
+
 os.makedirs(settings.LOCAL_MEDIA_DIR, exist_ok=True)
 
 app.include_router(health.router)

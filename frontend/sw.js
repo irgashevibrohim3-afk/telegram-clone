@@ -1,4 +1,8 @@
-const CACHE_NAME = "telegram-clone-v1";
+// Кэш-версия. При каждом изменении JS/CSS в её номере надо поднимать единицу —
+// иначе старые файлы останутся в кэше и на сервере появятся правки,
+// а в браузере продолжит работать старая версия.
+const CACHE_NAME = "telegram-clone-v2";
+
 const STATIC_ASSETS = [
   "/",
   "/index.html",
@@ -27,45 +31,58 @@ const STATIC_ASSETS = [
 
 self.addEventListener("install", (event) => {
   event.waitUntil(
-    caches.open(CACHE_NAME).then((cache) => {
-      return cache.addAll(STATIC_ASSETS);
-    })
+    caches.open(CACHE_NAME).then((cache) =>
+      // allSettled: если какой-то файл недоступен, установка всё равно завершится
+      Promise.allSettled(STATIC_ASSETS.map((url) => cache.add(url)))
+    )
   );
   self.skipWaiting();
 });
 
 self.addEventListener("activate", (event) => {
   event.waitUntil(
-    caches.keys().then((keys) => {
-      return Promise.all(
+    caches.keys().then((keys) =>
+      Promise.all(
         keys.filter((key) => key !== CACHE_NAME).map((key) => caches.delete(key))
-      );
-    })
+      )
+    ).then(() => self.clients.claim())
   );
-  self.clients.claim();
 });
 
+self.addEventListener("message", (event) => {
+  if (event.data && event.data.type === "SKIP_WAITING") self.skipWaiting();
+});
+
+// Network-first: сначала берём свежую версию с сервера, кэш — только запасной
+// вариант на случай отсутствия сети. Так правки доезжают до браузера сразу.
 self.addEventListener("fetch", (event) => {
   const { request } = event;
+  if (request.method !== "GET") return;
+
   const url = new URL(request.url);
+  if (url.origin !== self.location.origin) return;
 
-  if (url.origin === self.location.origin && STATIC_ASSETS.includes(url.pathname)) {
-    event.respondWith(
-      caches.match(request).then((cached) => {
-        if (cached) return cached;
-        return fetch(request).then((resp) => {
-          const respClone = resp.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(request, respClone));
-          return resp;
-        });
+  const isStatic = STATIC_ASSETS.includes(url.pathname);
+
+  event.respondWith(
+    fetch(request, { cache: "no-cache" })
+      .then((resp) => {
+        if (resp && resp.ok) {
+          const clone = resp.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
+        }
+        return resp;
       })
-    );
-    return;
-  }
-
-  event.respondWith(fetch(request).catch(() => {
-    return caches.match(request);
-  }));
+      .catch(async (err) => {
+        const cached = await caches.match(request, { ignoreSearch: isStatic });
+        if (cached) return cached;
+        if (request.mode === "navigate") {
+          const home = await caches.match("/index.html");
+          if (home) return home;
+        }
+        throw err;
+      })
+  );
 });
 
 self.addEventListener("push", (event) => {
