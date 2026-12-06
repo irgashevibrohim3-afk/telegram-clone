@@ -8,8 +8,8 @@
   border-bottom: 1px solid var(--tg-border);
 }
 
-.chat-item:hover { background: rgba(0,0,0,0.03); }
-.chat-item.active { background: #e8f4fd; }
+.chat-item:hover { background: var(--tg-bubble-other-hover); }
+.chat-item.active { background: var(--tg-bubble-other-hover); box-shadow: inset 3px 0 0 var(--tg-accent); }
 
 .chat-item-avatar {
   width: 52px;

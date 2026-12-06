@@ -11,15 +11,15 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%232298f5'/><text x='50' y='60' font-family='Arial' font-size='50' text-anchor='middle' fill='%23ffffff'>T</text></svg>" />
-  <title>Tinsel v8</title>
-  <link rel="stylesheet" href="/css/variables.css?v=8" />
-  <link rel="stylesheet" href="/css/reset.css?v=8" />
-  <link rel="stylesheet" href="/css/layout.css?v=8" />
-  <link rel="stylesheet" href="/css/chat-list.css?v=8" />
-  <link rel="stylesheet" href="/css/chat-window.css?v=8" />
-  <link rel="stylesheet" href="/css/auth.css?v=8" />
-  <link rel="stylesheet" href="/css/profile.css?v=8" />
-  <link rel="stylesheet" href="/css/mobile.css?v=8" />
+  <title>Tinsel v9</title>
+  <link rel="stylesheet" href="/css/variables.css?v=9" />
+  <link rel="stylesheet" href="/css/reset.css?v=9" />
+  <link rel="stylesheet" href="/css/layout.css?v=9" />
+  <link rel="stylesheet" href="/css/chat-list.css?v=9" />
+  <link rel="stylesheet" href="/css/chat-window.css?v=9" />
+  <link rel="stylesheet" href="/css/auth.css?v=9" />
+  <link rel="stylesheet" href="/css/profile.css?v=9" />
+  <link rel="stylesheet" href="/css/mobile.css?v=9" />
 
   <!-- Самообновление страницы. Работает ДО загрузки остальных скриптов.
        Старая версия Service Worker отдаёт страницу из кэша и не спрашивает
@@ -28,7 +28,7 @@
        свежую страницу с сервера. -->
   <script>
     (function () {
-      var MINE = 8;
+      var MINE = 9;
       function check() {
         if (typeof fetch !== 'function') return;   // очень старые окружения
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -126,7 +126,7 @@
     </aside>
 
     <main class="chat-area desktop-only" id="chat-area">
-      <div class="chat-empty">
+      <div class="chat-empty" id="chat-empty">
         <div class="empty-icon">💬</div>
         <div class="empty-text">Выберите чат, чтобы начать переписку</div>
       </div>
@@ -368,17 +368,17 @@
     </div>
   </div>
 
-  <script src="/js/i18n.js?v=8"></script>
-  <script src="/js/storage.js?v=8"></script>
-  <script src="/js/api.js?v=8"></script>
-  <script src="/js/ws.js?v=8"></script>
-  <script src="/js/notifications.js?v=8"></script>
-  <script src="/js/drafts.js?v=8"></script>
-  <script src="/js/media.js?v=8"></script>
-  <script src="/js/ui.js?v=8"></script>
-  <script src="/js/auth.js?v=8"></script>
-  <script src="/js/chat.js?v=8"></script>
-  <script src="/js/messages.js?v=8"></script>
-  <script src="/js/app.js?v=8"></script>
+  <script src="/js/i18n.js?v=9"></script>
+  <script src="/js/storage.js?v=9"></script>
+  <script src="/js/api.js?v=9"></script>
+  <script src="/js/ws.js?v=9"></script>
+  <script src="/js/notifications.js?v=9"></script>
+  <script src="/js/drafts.js?v=9"></script>
+  <script src="/js/media.js?v=9"></script>
+  <script src="/js/ui.js?v=9"></script>
+  <script src="/js/auth.js?v=9"></script>
+  <script src="/js/chat.js?v=9"></script>
+  <script src="/js/messages.js?v=9"></script>
+  <script src="/js/app.js?v=9"></script>
 </body>
 </html>

@@ -10,7 +10,7 @@ TC.Chat = (function() {
     chatSearch: document.getElementById('chat-search'),
     mChatSearch: document.getElementById('m-chat-search'),
     chatWindow: document.getElementById('chat-window'),
-    chatEmpty: document.getElementById('chat-empty'),
+    chatEmpty: document.getElementById('chat-empty') || document.querySelector('.chat-empty'),
     chatTitle: document.getElementById('chat-title'),
     chatSubtitle: document.getElementById('chat-subtitle'),
     chatAvatar: document.getElementById('chat-avatar'),
