@@ -7,6 +7,7 @@ from datetime import datetime, timezone
 from app.models.message import Message
 from app.models.message_reaction import MessageReaction
 from app.models.message_read import MessageRead
+from app.models.message_deletion import MessageDeletion
 from app.models.message_pin import MessagePin
 from app.models.chat import Chat
 from app.models.chat_member import ChatMember
@@ -78,9 +79,20 @@ async def get_messages(
     if not result.scalar_one_or_none():
         raise ValueError("Нет доступа к чату")
 
+    # Не показываем сообщения, удалённые этим пользователем для себя
+    deleted_for_me = (
+        select(MessageDeletion.id)
+        .where(
+            MessageDeletion.message_id == Message.id,
+            MessageDeletion.user_id == user_id,
+        )
+        .exists()
+    )
+
     query = (
         select(Message)
         .where(Message.chat_id == chat_id)
+        .where(~deleted_for_me)
         .options(
             selectinload(Message.sender),
             selectinload(Message.reactions),
@@ -178,7 +190,16 @@ async def delete_message(
         message.deleted_at = datetime.now(timezone.utc)
         message.deleted_for_all = True
     else:
-        message.deleted_at = datetime.now(timezone.utc)
+        # Удаление только для себя — отдельная строка на пользователя:
+        # сообщение остаётся у остальных участников чата.
+        exists = await db.execute(
+            select(MessageDeletion).where(
+                MessageDeletion.message_id == message_id,
+                MessageDeletion.user_id == user_id,
+            )
+        )
+        if not exists.scalar_one_or_none():
+            db.add(MessageDeletion(message_id=message_id, user_id=user_id))
 
     await db.commit()
     return True

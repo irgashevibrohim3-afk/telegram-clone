@@ -269,7 +269,10 @@ async def delete_message_endpoint(
     row = await db.execute(select(Message).where(Message.id == message_id))
     msg_before = row.scalar_one_or_none()
 
-    ok = await delete_message(db, message_id, current_user.id, for_all=for_all)
+    try:
+        ok = await delete_message(db, message_id, current_user.id, for_all=for_all)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_403_FORBIDDEN, detail=str(e))
     if not ok:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
 

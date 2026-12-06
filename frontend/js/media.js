@@ -101,9 +101,11 @@ TC.Media = {
     this._stream = stream;
     this._mode = mode;
     this.chunks = [];
+    // MP4 ставим первым: его играют и Safari, и Chrome, и Android.
+    // WebM/Ogg — запасные для браузеров без MP4-рекордера (Firefox).
     const candidates = mode === 'circle'
-      ? ['video/webm;codecs=vp9,opus', 'video/webm', 'video/mp4']
-      : ['audio/webm', 'audio/ogg', 'audio/mp4'];
+      ? ['video/mp4', 'video/webm']
+      : ['audio/mp4', 'audio/webm', 'audio/ogg'];
     const mime = this._pickMime(candidates);
     try {
       this.recorder = mime ? new MediaRecorder(stream, { mimeType: mime }) : new MediaRecorder(stream);
@@ -190,12 +192,28 @@ TC.Media = {
       return;
     }
     const isVideo = mode === 'circle';
-    const blobType = (mime || (isVideo ? 'video/webm' : 'audio/webm')).split(';')[0].trim();
+    let blobType = (mime || (isVideo ? 'video/webm' : 'audio/webm')).split(';')[0].trim();
+    const rawBlob = new Blob(this.chunks, { type: blobType });
+    this.chunks = [];
+    if (rawBlob.size === 0) {
+      TC.UI.showToast('Запись получилась пустой — попробуйте ещё раз');
+      return;
+    }
+    // Safari не всегда честно сообщает mimeType рекордера: смотрим первые
+    // байты контейнера и называем файл правильно, иначе получатель
+    // видит чёрный экран / 0:00 и не может проиграть запись.
+    try {
+      const head = new Uint8Array(await rawBlob.slice(0, 12).arrayBuffer());
+      const tag4 = String.fromCharCode(...head.slice(4, 8));
+      const tag0 = String.fromCharCode(...head.slice(0, 4));
+      if (tag4 === 'ftyp') blobType = isVideo ? 'video/mp4' : 'audio/mp4';
+      else if (tag0 === 'OggS') blobType = isVideo ? 'video/ogg' : 'audio/ogg';
+      else if (head[0] === 0x1a && head[1] === 0x45 && head[2] === 0xdf && head[3] === 0xa3) blobType = isVideo ? 'video/webm' : 'audio/webm';
+    } catch {}
     const ext = blobType.includes('mp4') ? (isVideo ? 'mp4' : 'm4a')
       : blobType.includes('ogg') ? 'ogg' : 'webm';
-    const blob = new Blob(this.chunks, { type: blobType });
-    this.chunks = [];
-    const file = new File([blob], (isVideo ? 'circle' : 'voice') + '.' + ext, { type: blobType });
+    const file = new File([rawBlob], (isVideo ? 'circle' : 'voice') + '.' + ext, { type: blobType });
+    TC.UI.showToast(`Отправляю: ${blobType} · ${Math.round(rawBlob.size / 1024)} КБ`);
     await this.uploadFile(file, { duration: Math.round(duration) });
   },
 
