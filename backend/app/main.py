@@ -1,5 +1,5 @@
 from contextlib import asynccontextmanager
-from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends
+from fastapi import FastAPI, WebSocket, WebSocketDisconnect, Depends, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 import os
@@ -38,7 +38,7 @@ app.add_middleware(
 # Без этого браузер держит старые JS/CSS до недели и правки
 # на сервере не доходят до пользователя (а Service Worker — ещё дольше).
 _NO_CACHE_SUFFIXES = (".js", ".css", ".html", ".json", ".webmanifest")
-_NO_CACHE_PATHS = {"/", "/index.html", "/sw.js", "/manifest.json"}
+_NO_CACHE_PATHS = {"/", "/index.html", "/sw.js", "/manifest.json", "/update"}
 
 
 @app.middleware("http")
@@ -159,10 +159,39 @@ async def websocket_endpoint(
 
 
 # ===== Фронтенд (самое последнее место в файле!) =====
+_frontend_dir = os.getenv("FRONTEND_DIR", "")
+
+# Маршрут /update — «спасательный» вход для браузеров, у которых застряла
+# первая версия Service Worker. Она работала «кэш-первая»: отдавала "/" и все
+# JS из собственного кэша, не спрашивая сервер, — и страница никогда не
+# обновлялась. Путь "/update" в её список кэшируемых не входил, поэтому такой
+# SW пропускает запрос в сеть и получает свежий HTML. А свежий HTML ссылается
+# на файлы с ?v=N — другой ключ кэша, которого у старого SW нет, — так что
+# загружаются новые скрипты, ставится новый SW и браузер навсегда выходит
+# на автоматическое обновление.
+from fastapi.responses import FileResponse
+from fastapi import Request
+
+
+@app.get("/update", include_in_schema=False)
+async def update_page(request: Request):
+    index_path = os.path.join(_frontend_dir, "index.html")
+    if not _frontend_dir or not os.path.isfile(index_path):
+        raise HTTPException(status_code=404, detail="Not Found")
+    return FileResponse(
+        index_path,
+        media_type="text/html",
+        headers={
+            "Cache-Control": "no-cache, no-store, must-revalidate",
+            "Pragma": "no-cache",
+            "Expires": "0",
+        },
+    )
+
+
 # Mount "/" — catch-all: Starlette проверяет маршруты по порядку, поэтому он
 # обязан идти ПОСЛЕ всех роутеров и WebSocket. Иначе mount перехватывает /ws
 # и отдаёт 500, потому что StaticFiles не умеет WebSocket.
 # Локально в Docker фронт раздаёт nginx — директории нет, mount не создаётся.
-_frontend_dir = os.getenv("FRONTEND_DIR", "")
 if _frontend_dir and os.path.isdir(_frontend_dir):
     app.mount("/", StaticFiles(directory=_frontend_dir, html=True), name="frontend")

@@ -19,6 +19,32 @@
   <link rel="stylesheet" href="/css/auth.css?v=4" />
   <link rel="stylesheet" href="/css/profile.css?v=4" />
   <link rel="stylesheet" href="/css/mobile.css?v=4" />
+
+  <!-- Самообновление страницы. Работает ДО загрузки остальных скриптов.
+       Старая версия Service Worker отдаёт страницу из кэша и не спрашивает
+       сервер — этот скрипт обходит её: при несовпадении версий перезагружает
+       с ?tc_update=..., а этот адрес старый SW в кэше не находит и берёт
+       свежую страницу с сервера. -->
+  <script>
+    (function () {
+      var MINE = 4;
+      function check() {
+        if (typeof fetch !== 'function') return;   // очень старые окружения
+        fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
+          .then(function (r) { return r.json(); })
+          .then(function (d) {
+            if (!d || typeof d.version !== 'number' || d.version <= MINE) return;
+            var key = 'tc_up_' + d.version;
+            if (sessionStorage.getItem(key)) return;   // уже пробовали — без цикла
+            sessionStorage.setItem(key, '1');
+            location.replace('/?tc_update=' + Date.now());
+          })
+          .catch(function () {});
+      }
+      check();
+      setInterval(check, 60000);
+    })();
+  </script>
 </head>
 <body>
 

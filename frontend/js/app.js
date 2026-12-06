@@ -49,6 +49,7 @@ TC.App = (function() {
       // Страховка на случай, если Service Worker недоступен/заблокирован:
       // сравниваем версию на сервере с версией в этой странице.
       setInterval(() => {
+        if (typeof fetch !== 'function') return;
         fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
           .then((r) => r.json())
           .then((data) => {
