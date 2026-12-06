@@ -1,7 +1,7 @@
 // Кэш-версия. При каждом изменении JS/CSS в её номере надо поднимать единицу —
 // иначе старые файлы останутся в кэше и на сервере появятся правки,
 // а в браузере продолжит работать старая версия.
-const CACHE_NAME = "telegram-clone-v6";
+const CACHE_NAME = "telegram-clone-v7";
 
 const STATIC_ASSETS = [
   "/",
@@ -88,7 +88,7 @@ self.addEventListener("fetch", (event) => {
 });
 
 self.addEventListener("push", (event) => {
-  let data = { title: "TelegramClone", body: "Новое сообщение", url: "/" };
+  let data = { title: "Tinsel", body: "Новое сообщение", url: "/" };
   if (event.data) {
     try {
       data = event.data.json();
@@ -107,7 +107,7 @@ self.addEventListener("push", (event) => {
   };
 
   event.waitUntil(
-    self.registration.showNotification(data.title || "TelegramClone", options)
+    self.registration.showNotification(data.title || "Tinsel", options)
   );
 });
 

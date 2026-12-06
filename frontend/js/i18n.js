@@ -2,7 +2,7 @@ window.TC = window.TC || {};
 TC.I18n = {
   translations: {
     ru: {
-      app_name: 'TelegramClone',
+      app_name: 'Tinsel',
       enter: 'Войти',
       register: 'Регистрация',
       username: 'Username',
@@ -196,7 +196,7 @@ TC.I18n = {
       max_file_size: 'Максимальный размер файла: 100 МБ',
       supported_formats: 'Поддерживаемые форматы: фото, видео, документы, голосовые',
       voice_record_limit: 'Лимит записи голосового: 10 минут',
-      install_pwa_title: 'Установить TelegramClone',
+      install_pwa_title: 'Установить Tinsel',
       install_pwa_body: 'Установите приложение для удобной работы на телефоне',
       install_btn: 'Установить',
       skip_install: 'Пропустить',
@@ -238,7 +238,7 @@ TC.I18n = {
       reply_notification: 'ответил вам',
     },
     en: {
-      app_name: 'TelegramClone',
+      app_name: 'Tinsel',
       enter: 'Log in',
       register: 'Sign up',
       username: 'Username',
@@ -432,7 +432,7 @@ TC.I18n = {
       max_file_size: 'Maximum file size: 100 MB',
       supported_formats: 'Supported formats: photos, videos, documents, voice messages',
       voice_record_limit: 'Voice recording limit: 10 minutes',
-      install_pwa_title: 'Install TelegramClone',
+      install_pwa_title: 'Install Tinsel',
       install_pwa_body: 'Install the app for convenient use on your phone',
       install_btn: 'Install',
       skip_install: 'Skip',

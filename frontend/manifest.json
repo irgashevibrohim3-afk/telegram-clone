@@ -1,7 +1,7 @@
 {
-  "name": "TelegramClone",
-  "short_name": "TelegramClone",
-  "description": "Мессенджер в стиле Telegram на FastAPI + vanilla JS",
+  "name": "Tinsel",
+  "short_name": "Tinsel",
+  "description": "Личный мессенджер для общения с друзьями",
   "id": "/",
   "start_url": "/",
   "display": "standalone",

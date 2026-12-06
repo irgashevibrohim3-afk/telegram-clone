@@ -4,7 +4,7 @@ from typing import List, Optional
 
 class Settings(BaseSettings):
     # ===== App =====
-    APP_NAME: str = "TelegramClone"
+    APP_NAME: str = "Tinsel"
     APP_ENV: str = "development"
     APP_DEBUG: bool = True
     APP_HOST: str = "0.0.0.0"
