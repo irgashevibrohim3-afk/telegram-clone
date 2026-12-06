@@ -65,12 +65,6 @@ app.include_router(subscriptions.router)
 # Mount статики ПОСЛЕ роутеров: иначе StaticFiles перехватывает POST /media/upload
 app.mount("/media", StaticFiles(directory=settings.LOCAL_MEDIA_DIR), name="media")
 
-# Фронтенд отдаётся тем же сервером (прод-режим, например Render).
-# Локально в Docker фронт раздаёт nginx — директории нет, mount не создаётся.
-_frontend_dir = os.getenv("FRONTEND_DIR", "")
-if _frontend_dir and os.path.isdir(_frontend_dir):
-    app.mount("/", StaticFiles(directory=_frontend_dir, html=True), name="frontend")
-
 
 @app.websocket("/ws")
 async def websocket_endpoint(
@@ -162,3 +156,13 @@ async def websocket_endpoint(
     except Exception:
         if user:
             manager.disconnect(websocket, user.id)
+
+
+# ===== Фронтенд (самое последнее место в файле!) =====
+# Mount "/" — catch-all: Starlette проверяет маршруты по порядку, поэтому он
+# обязан идти ПОСЛЕ всех роутеров и WebSocket. Иначе mount перехватывает /ws
+# и отдаёт 500, потому что StaticFiles не умеет WebSocket.
+# Локально в Docker фронт раздаёт nginx — директории нет, mount не создаётся.
+_frontend_dir = os.getenv("FRONTEND_DIR", "")
+if _frontend_dir and os.path.isdir(_frontend_dir):
+    app.mount("/", StaticFiles(directory=_frontend_dir, html=True), name="frontend")
