@@ -76,17 +76,26 @@ if _frontend_dir and os.path.isdir(_frontend_dir):
 async def websocket_endpoint(
     websocket: WebSocket,
 ):
-    # Сначала принимаем соединение — иначе close() ниже упадёт с ошибкой
-    await websocket.accept()
-
-    # Токен берём напрямую из query-параметров (обходим mögliche проблемы
-    # с инжекцией параметров FastAPI в WebSocket-маршрутах)
-    token = websocket.query_params.get("token")
-
-    user = await get_current_user_ws(websocket, token)
-    if user is None:
+    try:
+        await websocket.accept()
+    except Exception:
         return
-    await manager.connect(websocket, user.id)
+
+    try:
+        token = websocket.query_params.get("token")
+        user = await get_current_user_ws(websocket, token)
+        if user is None:
+            return
+        await manager.connect(websocket, user.id)
+    except Exception as e:
+        try:
+            await websocket.send_text(json.dumps({
+                "type": "error",
+                "message": f"Auth error: {type(e).__name__}: {str(e)[:200]}"
+            }))
+        except Exception:
+            pass
+        return
 
     try:
         while True:
