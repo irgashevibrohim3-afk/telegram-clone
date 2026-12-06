@@ -15,6 +15,7 @@
 
 .sidebar-header {
   display: flex;
+  flex-wrap: wrap;
   align-items: center;
   justify-content: space-between;
   padding: 12px 16px;
@@ -30,13 +31,14 @@
 }
 
 .search-wrap {
-  flex: 1;
-  margin: 0 12px;
+  order: 3;
+  flex-basis: 100%;
+  margin: 10px 0 0;
   position: relative;
 }
 .search-wrap input {
   width: 100%;
-  padding: 8px 12px 8px 36px;
+  padding: 9px 14px;
   border: 1px solid var(--tg-input-border);
   border-radius: 20px;
   background: var(--tg-input-bg);
