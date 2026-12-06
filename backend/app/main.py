@@ -77,6 +77,9 @@ async def websocket_endpoint(
     websocket: WebSocket,
     token: str | None = None,
 ):
+    # Сначала принимаем соединение — иначе close() ниже упадёт с ошибкой
+    await websocket.accept()
+
     user = await get_current_user_ws(websocket, token)
     if user is None:
         return

@@ -1,5 +1,5 @@
 from typing import Optional
-from fastapi import Depends, HTTPException, status, WebSocket, WebSocketException
+from fastapi import Depends, HTTPException, status, WebSocket
 from fastapi.security import OAuth2PasswordBearer
 from jose import JWTError, jwt
 from sqlalchemy.ext.asyncio import AsyncSession
@@ -94,22 +94,25 @@ async def get_current_user_ws(
 ) -> Optional[User]:
     """
     Получает текущего пользователя для WebSocket.
-    Токен передаётся в query-параметре ?token=...
+    Вызывается ПОСЛЕ websocket.accept(), поэтому close() безопасен.
     Возвращает None, если токен невалиден (соединение уже закрыто).
     """
     if not token:
-        raise WebSocketException(code=4001, reason="Токен не передан")
+        await websocket.close(code=4001, reason="Токен не передан")
+        return None
 
     try:
         payload = decode_access_token(token)
         user_id: int = int(payload.get("sub"))
     except (JWTError, ValueError, TypeError):
-        raise WebSocketException(code=4002, reason="Неверный токен")
+        await websocket.close(code=4002, reason="Неверный токен")
+        return None
 
     async with async_session_maker() as session:
         result = await session.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
         if not user or not user.is_active:
-            raise WebSocketException(code=4003, reason="Пользователь не найден")
+            await websocket.close(code=4003, reason="Пользователь не найден")
+            return None
 
     return user
