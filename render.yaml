@@ -2,7 +2,7 @@
 # Деплой: New → Blueprint → выбрать репозиторий (Render сам найдёт этот файл)
 services:
   - type: web
-    name: telegram-clone
+    name: tinsel-alpha-chat
     runtime: docker
     plan: free
     dockerfilePath: ./Dockerfile
