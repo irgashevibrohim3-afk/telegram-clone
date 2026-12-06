@@ -2,6 +2,9 @@ window.TC = window.TC || {};
 TC.App = (function() {
   let currentScreen = null;
   let swReloaded = false;
+  // Версия этой страницы. Сравнивается с /version.json на сервере:
+  // если сервер новее — вкладка обновится сама.
+  const APP_VERSION = 4;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
@@ -36,8 +39,26 @@ TC.App = (function() {
             swReloaded = true;
             window.location.reload();
           });
+
+          // Периодически спрашиваем у сервера, не вышла ли новая версия.
+          // Пока вкладка открыта — она обновится сама, без действий пользователя.
+          setInterval(() => reg.update().catch(() => {}), 60000);
         })
         .catch(() => {});
+
+      // Страховка на случай, если Service Worker недоступен/заблокирован:
+      // сравниваем версию на сервере с версией в этой странице.
+      setInterval(() => {
+        fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
+          .then((r) => r.json())
+          .then((data) => {
+            if (data && typeof data.version === 'number' && data.version > APP_VERSION && !swReloaded) {
+              swReloaded = true;
+              window.location.reload();
+            }
+          })
+          .catch(() => {});
+      }, 60000);
     }
   }
 
