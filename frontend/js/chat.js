@@ -187,7 +187,9 @@ TC.Chat = (function() {
 
   function handleSearchInput(value) {
     clearTimeout(searchTimer);
-    const q = (value || '').trim();
+    // Люди часто вводят username с «@» (как в Telegram) — знак убираем,
+    // иначе поиск ищет буквально «@name» и ничего не находит.
+    const q = (value || '').trim().replace(/^@+/, '').trim();
     if (!q) {
       loadChats();
       return;

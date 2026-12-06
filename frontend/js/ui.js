@@ -89,6 +89,12 @@ TC.UI = {
     document.getElementById('btn-settings')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.remove('hidden');
     });
+    // Кнопка «Профиль» (👤) на десктопе открывает то же окно — блок профиля
+    // теперь находится сверху окна настроек (p-profile-*).
+    document.getElementById('btn-profile')?.addEventListener('click', () => {
+      document.getElementById('modal-settings').classList.remove('hidden');
+      if (TC.Auth && TC.Auth.initProfile) TC.Auth.initProfile();
+    });
     document.getElementById('modal-close')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.add('hidden');
     });

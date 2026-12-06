@@ -215,6 +215,11 @@ async def search_users(
     offset: int = 0,
 ) -> List[User]:
     """Поиск пользователей по username, имени или фамилии."""
+    # Пользователи вводят username с «@» (как в Telegram) — отрезаем знак,
+    # иначе поиск ищет буквально «@name» и ничего не находит.
+    query = (query or "").strip().lstrip("@").strip()
+    if not query:
+        return []
     like = f"%{query}%"
     result = await db.execute(
         select(User)

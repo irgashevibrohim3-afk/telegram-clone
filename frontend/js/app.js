@@ -204,7 +204,14 @@ TC.App = (function() {
 
   // New chat
   document.getElementById('btn-new-chat')?.addEventListener('click', () => {
-    TC.App.switchScreen('mobile-contacts');
+    if (isMobile()) {
+      TC.App.switchScreen('mobile-contacts');
+    } else {
+      // На десктопе мобильный экран контактов не виден — вместо него
+      // фокусируем поле поиска людей в сайдбаре: там ищут по @username.
+      const s = document.getElementById('chat-search');
+      if (s) { s.focus(); s.select(); }
+    }
   });
 
   return {
