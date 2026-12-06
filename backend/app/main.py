@@ -169,7 +169,7 @@ _frontend_dir = os.getenv("FRONTEND_DIR", "")
 # на файлы с ?v=N — другой ключ кэша, которого у старого SW нет, — так что
 # загружаются новые скрипты, ставится новый SW и браузер навсегда выходит
 # на автоматическое обновление.
-from fastapi.responses import FileResponse
+from fastapi.responses import Response
 from fastapi import Request
 
 
@@ -178,8 +178,19 @@ async def update_page(request: Request):
     index_path = os.path.join(_frontend_dir, "index.html")
     if not _frontend_dir or not os.path.isfile(index_path):
         raise HTTPException(status_code=404, detail="Not Found")
-    return FileResponse(
-        index_path,
+    # Отдаём HTML с уникальными метками ассетов (?v=5&u=<время>): такой URL
+    # старый Service Worker гарантированно не найдёт в своём кэше (даже если
+    # Safari ignoreSearch ведёт себя странно) и сходит в сеть за свежим файлом.
+    # Версию ?v=5 держать в синхронности с version.json / CACHE_NAME в sw.js.
+    import re
+    import time
+
+    with open(index_path, "rb") as f:
+        content = f.read()
+    stamp = str(int(time.time() * 1000)).encode()
+    content = re.sub(rb"\?v=\d+", b"?v=5&u=" + stamp, content)
+    return Response(
+        content=content,
         media_type="text/html",
         headers={
             "Cache-Control": "no-cache, no-store, must-revalidate",
