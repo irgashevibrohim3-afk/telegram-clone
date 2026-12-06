@@ -358,3 +358,5 @@
 .settings-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .settings-item select { padding: 6px 10px; border: 1px solid var(--tg-input-border); border-radius: var(--tg-radius-sm); background: var(--tg-input-bg); color: var(--tg-text); font-size: 14px; }
 .settings-input { padding: 6px 10px; border: 1px solid var(--tg-input-border); border-radius: var(--tg-radius-sm); background: var(--tg-input-bg); color: var(--tg-text); font-size: 14px; width: 160px; max-width: 55%; }
+.bg-controls { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; justify-content: flex-end; }
+.bg-swatch { width: 34px; height: 34px; border-radius: 50%; border: 2px solid var(--tg-border); cursor: pointer; padding: 0; flex-shrink: 0; }

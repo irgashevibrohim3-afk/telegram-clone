@@ -3,6 +3,7 @@ TC.UI = {
   contextMenu: { el: null, messageId: null, x: 0, y: 0 },
   init() {
     this.initTheme();
+    this.applyChatBackground();
     this.initMobileNav();
     this.initInstall();
     this.initContextMenu();
@@ -54,6 +55,29 @@ TC.UI = {
     }
     const langLabel = document.getElementById('m-language-label');
     if (langLabel) langLabel.textContent = (TC.I18n && TC.I18n.current === 'en') ? 'English' : 'Русский';
+  },
+  applyChatBackground() {
+    // Фон области переписки: своё фото (URL из БД) или готовый градиент.
+    // Значение хранится в tc_chat_bg и применяется на обоих экранах.
+    const bg = TC.Storage.get('tc_chat_bg', null);
+    ['messages-wrap', 'm-messages-wrap'].forEach(id => {
+      const w = document.getElementById(id);
+      if (!w) return;
+      w.style.backgroundImage = '';
+      w.style.backgroundSize = '';
+      w.style.backgroundPosition = '';
+      w.style.backgroundRepeat = '';
+      if (!bg) return;
+      if (bg.type === 'image' && bg.url) {
+        w.style.backgroundImage = `url("${bg.url}")`;
+        w.style.backgroundSize = 'cover';
+        w.style.backgroundPosition = 'center';
+        w.style.backgroundRepeat = 'no-repeat';
+      } else if (bg.type === 'gradient' && bg.css) {
+        w.style.backgroundImage = bg.css;
+        w.style.backgroundSize = 'cover';
+      }
+    });
   },
   fillProfileInputs(force = false) {
     try {
@@ -251,6 +275,43 @@ TC.UI = {
         TC.UI.showToast(err.message || 'Не удалось загрузить аватар');
       }
       avatarInput.value = '';
+    });
+    // Фон чатов: пресеты-градиенты, своё фото (в БД) и сброс
+    const BG_PRESETS = {
+      sunset: 'linear-gradient(135deg,#ff9966 0%,#ff5e62 100%)',
+      night: 'linear-gradient(135deg,#0f2027 0%,#2c5364 100%)',
+      forest: 'linear-gradient(135deg,#134e5e 0%,#71b280 100%)',
+    };
+    document.querySelectorAll('[data-bg-preset]').forEach(btn => {
+      btn.addEventListener('click', () => {
+        const css = BG_PRESETS[btn.dataset.bgPreset];
+        if (!css) return;
+        TC.Storage.set('tc_chat_bg', { type: 'gradient', css });
+        this.applyChatBackground();
+      });
+    });
+    const bgInput = document.getElementById('settings-bg-input');
+    document.getElementById('settings-bg-photo')?.addEventListener('click', () => {
+      bgInput?.click();
+    });
+    bgInput?.addEventListener('change', async () => {
+      const file = bgInput.files && bgInput.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        const res = await TC.Api.post('/media/upload', fd);
+        TC.Storage.set('tc_chat_bg', { type: 'image', url: res.media_url });
+        this.applyChatBackground();
+        TC.UI.showToast('Фон чатов обновлён');
+      } catch (err) {
+        TC.UI.showToast(err.message || 'Не удалось поставить фон');
+      }
+      bgInput.value = '';
+    });
+    document.getElementById('settings-bg-reset')?.addEventListener('click', () => {
+      TC.Storage.set('tc_chat_bg', null);
+      this.applyChatBackground();
     });
     document.getElementById('modal-close')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.add('hidden');
