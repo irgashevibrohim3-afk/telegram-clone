@@ -98,21 +98,18 @@ async def get_current_user_ws(
     Возвращает None, если токен невалиден (соединение уже закрыто).
     """
     if not token:
-        await websocket.close(code=4001, reason="Токен не передан")
-        return None
+        raise WebSocketException(code=4001, reason="Токен не передан")
 
     try:
         payload = decode_access_token(token)
         user_id: int = int(payload.get("sub"))
     except (JWTError, ValueError, TypeError):
-        await websocket.close(code=4002, reason="Неверный токен")
-        return None
+        raise WebSocketException(code=4002, reason="Неверный токен")
 
     async with async_session_maker() as session:
         result = await session.execute(select(User).where(User.id == user_id))
         user = result.scalar_one_or_none()
         if not user or not user.is_active:
-            await websocket.close(code=4003, reason="Пользователь не найден")
-            return None
+            raise WebSocketException(code=4003, reason="Пользователь не найден")
 
     return user
