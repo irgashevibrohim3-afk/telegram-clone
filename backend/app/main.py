@@ -66,6 +66,29 @@ app.include_router(subscriptions.router)
 app.mount("/media", StaticFiles(directory=settings.LOCAL_MEDIA_DIR), name="media")
 
 
+async def _set_presence(user_id: int, online: bool) -> None:
+    """Ставит is_online/last_seen_at в БД и рассылает user_status всем
+    подключённым пользователям (масштаб маленький — всем, кроме себя)."""
+    try:
+        from app.database import async_session_maker
+        from app.services.presence_service import set_online, set_offline
+
+        async with async_session_maker() as db:
+            if online:
+                await set_online(db, user_id)
+            else:
+                await set_offline(db, user_id)
+    except Exception:
+        pass
+    for other_id in list(manager.active_connections.keys()):
+        if other_id == user_id:
+            continue
+        await manager.send_personal_message(
+            {"type": "user_status", "payload": {"user_id": user_id, "is_online": online}},
+            other_id,
+        )
+
+
 @app.websocket("/ws")
 async def websocket_endpoint(
     websocket: WebSocket,
@@ -83,6 +106,7 @@ async def websocket_endpoint(
             user = None
     if user:
         await manager.connect(websocket, user.id)
+        await _set_presence(user.id, True)
 
     try:
         while True:
@@ -153,9 +177,13 @@ async def websocket_endpoint(
     except WebSocketDisconnect:
         if user:
             manager.disconnect(websocket, user.id)
+            if not manager.active_connections.get(user.id):
+                await _set_presence(user.id, False)
     except Exception:
         if user:
             manager.disconnect(websocket, user.id)
+            if not manager.active_connections.get(user.id):
+                await _set_presence(user.id, False)
 
 
 # ===== Фронтенд (самое последнее место в файле!) =====
@@ -178,17 +206,17 @@ async def update_page(request: Request):
     index_path = os.path.join(_frontend_dir, "index.html")
     if not _frontend_dir or not os.path.isfile(index_path):
         raise HTTPException(status_code=404, detail="Not Found")
-    # Отдаём HTML с уникальными метками ассетов (?v=9&u=<время>): такой URL
+    # Отдаём HTML с уникальными метками ассетов (?v=10&u=<время>): такой URL
     # старый Service Worker гарантированно не найдёт в своём кэше (даже если
     # Safari ignoreSearch ведёт себя странно) и сходит в сеть за свежим файлом.
-    # Версию ?v=9 держать в синхронности с version.json / CACHE_NAME в sw.js.
+    # Версию ?v=10 держать в синхронности с version.json / CACHE_NAME в sw.js.
     import re
     import time
 
     with open(index_path, "rb") as f:
         content = f.read()
     stamp = str(int(time.time() * 1000)).encode()
-    content = re.sub(rb"\?v=\d+", b"?v=9&u=" + stamp, content)
+    content = re.sub(rb"\?v=\d+", b"?v=10&u=" + stamp, content)
     return Response(
         content=content,
         media_type="text/html",

@@ -55,14 +55,16 @@ TC.UI = {
     const langLabel = document.getElementById('m-language-label');
     if (langLabel) langLabel.textContent = (TC.I18n && TC.I18n.current === 'en') ? 'English' : 'Русский';
   },
-  fillProfileInputs() {
+  fillProfileInputs(force = false) {
     try {
       const user = TC.Storage.get('tc_user', null);
       if (!user) return;
       const f = document.getElementById('settings-first-name');
       const l = document.getElementById('settings-last-name');
-      if (f && !f.value) f.value = user.first_name || '';
-      if (l && !l.value) l.value = user.last_name || '';
+      const u = document.getElementById('settings-username');
+      if (f && (force || !f.value)) f.value = user.first_name || '';
+      if (l && (force || !l.value)) l.value = user.last_name || '';
+      if (u && (force || !u.value)) u.value = user.username || '';
     } catch {}
   },
   setTheme(theme) {
@@ -212,15 +214,43 @@ TC.UI = {
       if (TC.Auth && TC.Auth.initProfile) TC.Auth.initProfile();
       this.fillProfileInputs();
     });
-    // Сохранить имя/фамилию (PATCH /users/me; пустое поле = не менять)
+    // Сохранить имя/фамилию/username (PATCH /users/me; пустое поле = не менять)
     document.getElementById('settings-save-profile')?.addEventListener('click', async () => {
       const f = (document.getElementById('settings-first-name')?.value || '').trim();
       const l = (document.getElementById('settings-last-name')?.value || '').trim();
+      const uRaw = (document.getElementById('settings-username')?.value || '').trim().replace(/^@+/, '');
+      const cur = TC.Storage.get('tc_user', null);
+      const body = { first_name: f || null, last_name: l || null };
+      if (uRaw && (!cur || uRaw.toLowerCase() !== (cur.username || '').toLowerCase())) {
+        body.username = uRaw;
+      }
       try {
-        await TC.Api.patch('/users/me', { first_name: f || null, last_name: l || null });
+        await TC.Api.patch('/users/me', body);
         TC.UI.showToast('Профиль сохранён');
         if (TC.Auth && TC.Auth.initProfile) await TC.Auth.initProfile();
-      } catch { TC.UI.showToast('Не удалось сохранить профиль'); }
+        this.fillProfileInputs(true);
+      } catch (err) {
+        TC.UI.showToast(err.message || 'Не удалось сохранить профиль');
+      }
+    });
+    // Аватар: кнопка открывает выбор файла, файл уходит в POST /users/me/avatar
+    const avatarInput = document.getElementById('settings-avatar-input');
+    document.getElementById('settings-avatar-btn')?.addEventListener('click', () => {
+      avatarInput?.click();
+    });
+    avatarInput?.addEventListener('change', async () => {
+      const file = avatarInput.files && avatarInput.files[0];
+      if (!file) return;
+      const fd = new FormData();
+      fd.append('file', file);
+      try {
+        await TC.Api.post('/users/me/avatar', fd);
+        TC.UI.showToast('Аватар обновлён');
+        if (TC.Auth && TC.Auth.initProfile) await TC.Auth.initProfile();
+      } catch (err) {
+        TC.UI.showToast(err.message || 'Не удалось загрузить аватар');
+      }
+      avatarInput.value = '';
     });
     document.getElementById('modal-close')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.add('hidden');

@@ -44,7 +44,7 @@ class Settings(BaseSettings):
     ARGON2_SECRET: str = "change-this-argon2-secret"
 
     # ===== Storage (local | r2 | s3) =====
-    STORAGE_BACKEND: str = "local"
+    STORAGE_BACKEND: str = "db"
     LOCAL_MEDIA_DIR: str = "/app/media"
 
     # Cloudflare R2 / AWS S3

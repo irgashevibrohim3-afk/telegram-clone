@@ -100,6 +100,35 @@ async def get_messages(
     return result.scalars().all()
 
 
+async def get_read_counts(
+    db: AsyncSession,
+    chat_id: int,
+    messages: List[Message],
+) -> dict:
+    """Сколько собеседников прочитало каждое сообщение.
+
+    Читателем считаем участника (кроме отправителя), чей
+    last_read_message_id >= id сообщения — mark_message_read двигает
+    этот указатель, поэтому посчитанные так галочки не врут: одно
+    ✓ = доставлено, два ✓ = прочитано.
+    """
+    if not messages:
+        return {}
+    result = await db.execute(
+        select(ChatMember).where(ChatMember.chat_id == chat_id)
+    )
+    members = result.scalars().all()
+    counts = {}
+    for m in messages:
+        counts[m.id] = sum(
+            1
+            for mb in members
+            if mb.user_id != m.sender_id
+            and (mb.last_read_message_id or 0) >= m.id
+        )
+    return counts
+
+
 async def edit_message(
     db: AsyncSession,
     message_id: int,
@@ -224,7 +253,7 @@ async def mark_message_read(
     )
     member = result.scalar_one_or_none()
     if member:
-        member.last_read_message_id = message_id
+        member.last_read_message_id = max(member.last_read_message_id or 0, message_id)
 
     await db.commit()
     return True

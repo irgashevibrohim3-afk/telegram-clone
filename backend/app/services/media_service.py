@@ -11,6 +11,10 @@ from app.config import settings
 def get_storage() -> Storage:
     """Фабрика хранилища в зависимости от STORAGE_BACKEND."""
     backend = settings.STORAGE_BACKEND.lower()
+    if backend in ("db", "database", "postgres"):
+        from app.storage.db import DbStorage
+
+        return DbStorage()
     if backend == "r2" or backend == "s3":
         return S3Storage()
     return LocalStorage(base_dir=settings.LOCAL_MEDIA_DIR)

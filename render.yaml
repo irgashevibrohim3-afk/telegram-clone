@@ -18,7 +18,7 @@ services:
       - key: ARGON2_SECRET
         generateValue: true
       - key: STORAGE_BACKEND
-        value: local
+        value: db
       - key: LOCAL_MEDIA_DIR
         value: /app/media
       - key: USE_REDIS_PUBSUB

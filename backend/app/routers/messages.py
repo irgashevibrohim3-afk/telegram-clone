@@ -10,6 +10,7 @@ from app.models.chat_member import ChatMember
 from app.services.message_service import (
     send_message,
     get_messages as svc_get_messages,
+    get_read_counts,
     edit_message,
     delete_message,
     add_reaction,
@@ -168,6 +169,7 @@ async def list_messages(
     sender_ids = {m.sender_id for m in messages}
     result = await db.execute(select(User).where(User.id.in_(sender_ids)))
     users = {u.id: u for u in result.scalars().all()}
+    read_counts = await get_read_counts(db, chat_id, messages)
 
     out = []
     for m in messages:
@@ -199,7 +201,7 @@ async def list_messages(
             deleted_for_all=m.deleted_for_all,
             created_at=m.created_at,
             reactions=[],
-            read_count=0,
+            read_count=read_counts.get(m.id, 0),
         ))
     return out
 

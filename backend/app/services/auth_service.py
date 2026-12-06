@@ -89,7 +89,8 @@ async def create_tokens_for_user(
     )
     db.add(session)
 
-    user.is_online = True
+    # Онлайнность ставит только живое WebSocket-подключение (main.py):
+    # сам факт входа по REST ещё не означает, что человек сейчас в сети.
     user.last_seen_at = datetime.now(timezone.utc)
 
     await db.commit()

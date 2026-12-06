@@ -4,6 +4,9 @@ TC.Messages = (function() {
   let hasMore = true;
   let loading = false;
   let currentChatId = null;
+  let replyTarget = null;
+  let lastMarkedReadId = 0;
+  const messageCache = new Map();
 
   const els = {
     messages: document.getElementById('messages'),
@@ -20,10 +23,18 @@ TC.Messages = (function() {
     mPinnedText: document.getElementById('m-pinned-text'),
     closePinned: document.getElementById('btn-close-pinned'),
     mClosePinned: document.getElementById('m-btn-close-pinned'),
+    replyBar: document.getElementById('reply-bar'),
+    mReplyBar: document.getElementById('m-reply-bar'),
+    replyText: document.getElementById('reply-text'),
+    mReplyText: document.getElementById('m-reply-text'),
   };
 
   async function loadMessages(chatId, reset = true) {
     if (loading) return;
+    if (chatId !== currentChatId) {
+      lastMarkedReadId = 0;
+      clearReply();
+    }
     currentChatId = chatId;
     if (reset) {
       messagesOffset = 0;
@@ -35,6 +46,7 @@ TC.Messages = (function() {
     try {
       const list = await TC.Api.get(`/messages?chat_id=${chatId}&limit=50&offset=${messagesOffset}`);
       renderMessages(list, reset);
+      maybeMarkRead(list);
       messagesOffset += list.length;
       hasMore = list.length === 50;
     } catch (err) {
@@ -48,11 +60,44 @@ TC.Messages = (function() {
     const containers = [];
     if (els.messages) containers.push(els.messages);
     if (els.mMessages) containers.push(els.mMessages);
+    // Сначала заполняем кэш — чтобы цитата ответа нашла оригинал,
+    // даже если список идёт от новых сообщений к старым.
+    list.forEach(m => messageCache.set(m.id, { text: m.text || '', senderName: senderNameOf(m) }));
     containers.forEach(container => {
       if (reset) container.innerHTML = '';
       list.forEach(m => container.appendChild(createMessageEl(m)));
       container.scrollTop = container.scrollHeight;
     });
+  }
+
+  function senderNameOf(m) {
+    const user = TC.Storage.get('tc_user');
+    const me = m.sender_id === (user ? user.id : null);
+    return me ? '' : `${m.sender_first_name || ''} ${m.sender_last_name || ''}`.trim() || m.sender_username || '';
+  }
+
+  function maybeMarkRead(list) {
+    // Открытый чат = сообщения прочитаны: помечаем последнее входящее,
+    // сервер сдвигает last_read_message_id — счётчик непрочитанных
+    // и бейдж на вкладке после этого сбрасываются (loadChats ниже).
+    const user = TC.Storage.get('tc_user');
+    const myId = user ? user.id : null;
+    let latest = 0;
+    (list || []).forEach(m => {
+      if (!m.deleted_for_all && m.sender_id !== myId && m.id > latest) latest = m.id;
+    });
+    if (latest > lastMarkedReadId) {
+      lastMarkedReadId = latest;
+      markRead(latest).then(() => {
+        if (TC.Chat && TC.Chat.loadChats) TC.Chat.loadChats();
+      });
+    }
+  }
+
+  function isStickerText(text) {
+    const t = (text || '').trim();
+    if (!t || t.length > 12) return false;
+    return /^[\p{Extended_Pictographic}\uFE0F\u200D]+$/u.test(t);
   }
 
   function createMessageEl(m) {
@@ -67,16 +112,23 @@ TC.Messages = (function() {
 
     let html = '';
     if (m.reply_to_message_id) {
-      html += `<div class="reply-preview"><b>${TC.UI.escapeHtml(senderName)}</b>${TC.UI.escapeHtml(m.text || '')}</div>`;
+      const orig = messageCache.get(m.reply_to_message_id);
+      const who = orig ? orig.senderName : senderName;
+      const snippet = orig ? orig.text : (m.text || '');
+      html += `<div class="reply-preview" data-reply-id="${m.reply_to_message_id}"><b>${TC.UI.escapeHtml(who)}</b>${TC.UI.escapeHtml(snippet.slice(0, 90))}</div>`;
     }
-    if (m.text && !m.deleted_for_all) {
+    if (m.text && !m.deleted_for_all && isStickerText(m.text)) {
+      html += `<div class="sticker-message">${TC.UI.escapeHtml(m.text.trim())}</div>`;
+    } else if (m.text && !m.deleted_for_all) {
       html += `<div class="message-bubble">${renderMarkdown(m.text)}</div>`;
     } else if (m.deleted_for_all) {
       html += `<div class="message-bubble">${TC.I18n.t('deleted_msg_placeholder')}</div>`;
     }
     if (m.media_url) {
-      if (m.media_type === 'photo') html += `<img class="media-preview" src="${m.media_url}" />`;
+      if (m.media_type === 'photo') html += `<img class="media-preview" src="${m.media_url}" alt="" />`;
       else if (m.media_type === 'video') html += `<video class="media-preview" controls src="${m.media_url}"></video>`;
+      else if (m.media_type === 'voice' || m.media_type === 'audio') html += `<audio class="media-preview" controls preload="metadata" src="${m.media_url}"></audio>`;
+      else if (m.media_type === 'sticker') html += `<img class="media-preview sticker-message" src="${m.media_url}" alt="" />`;
       else html += `<div class="file-msg"><div class="file-icon">📎</div><div class="file-name">${TC.UI.escapeHtml(m.media_file_name || 'file')}</div><div class="file-size">${(m.media_file_size / 1024 / 1024).toFixed(2)} МБ</div></div>`;
     }
     if (m.reactions && m.reactions.length) {
@@ -100,16 +152,18 @@ TC.Messages = (function() {
 
   async function sendMessage(text, replyTo = null, media = null) {
     if (!currentChatId) return;
+    const rid = replyTo || (replyTarget ? replyTarget.id : null);
     const payload = { chat_id: currentChatId, text };
-    if (replyTo) payload.reply_to_message_id = replyTo;
+    if (rid) payload.reply_to_message_id = rid;
     if (media) Object.assign(payload, media);
     try {
       await TC.Api.post('/messages', payload);
       if (els.input) els.input.value = '';
       if (els.mInput) els.mInput.value = '';
       TC.Drafts.clear(currentChatId);
+      clearReply();
       loadMessages(currentChatId);
-      TC.WS.sendMessage(currentChatId, text, replyTo);
+      TC.WS.sendMessage(currentChatId, text, rid);
     } catch (err) {
       alert(err.message || TC.I18n.t('error_unknown'));
     }
@@ -162,14 +216,127 @@ TC.Messages = (function() {
     navigator.clipboard.writeText(text).then(() => TC.UI.showToast(TC.I18n.t('copied')));
   }
 
-  function replyTo(id) {
-    const m = document.querySelector(`.message[data-message-id="${id}"]`);
-    if (!m) return;
-    const input = els.input || els.mInput;
-    if (!input) return;
-    input.focus();
-    TC.UI.showToast(TC.I18n.t('reply_to') + ' ' + id);
+  function setReplyBar() {
+    const label = replyTarget ? `Ответ ${replyTarget.sender || ''}: ${replyTarget.text.slice(0, 80)}` : '';
+    if (els.replyBar) {
+      els.replyBar.classList.toggle('hidden', !replyTarget);
+      if (els.replyText) els.replyText.textContent = label;
+    }
+    if (els.mReplyBar) {
+      els.mReplyBar.classList.toggle('hidden', !replyTarget);
+      if (els.mReplyText) els.mReplyText.textContent = label;
+    }
   }
+
+  function clearReply() {
+    replyTarget = null;
+    setReplyBar();
+  }
+
+  function replyTo(id) {
+    const orig = messageCache.get(id);
+    let text = orig ? orig.text : '';
+    let who = orig ? orig.senderName : '';
+    if (!text) {
+      const el = document.querySelector(`.message[data-message-id="${id}"] .message-bubble`);
+      text = el ? el.textContent : '';
+    }
+    replyTarget = { id, text, sender: who };
+    setReplyBar();
+    const input = window.innerWidth <= 768 ? (els.mInput || els.input) : (els.input || els.mInput);
+    if (input) input.focus();
+  }
+
+  function openLightbox(src) {
+    let lb = document.getElementById('lightbox');
+    if (!lb) {
+      lb = document.createElement('div');
+      lb.id = 'lightbox';
+      lb.className = 'lightbox hidden';
+      lb.innerHTML = '<img alt="" />';
+      lb.addEventListener('click', () => lb.classList.add('hidden'));
+      document.body.appendChild(lb);
+    }
+    lb.querySelector('img').src = src;
+    lb.classList.remove('hidden');
+  }
+
+  // === Панель эмодзи и стикеров ===
+  const EMOJIS = ['😀', '😂', '😍', '😎', '🤣', '🥰', '😜', '🤩', '😭', '😡', '👍', '👎', '👏', '🙏', '🔥', '❤️', '💯', '🎉', '🎂', '🌹'];
+  const STICKERS = ['😀', '😂', '🤣', '😍', '😎', '🥰', '😜', '🤩', '😭', '🔥', '❤️', '💔', '👍', '👎', '🫡', '💪', '🎉', '🎂', '👏', '🙏'];
+
+  function buildEmojiPanel(panel, mobile) {
+    if (!panel) return;
+    panel.innerHTML = '';
+    const mkLabel = (txt) => {
+      const d = document.createElement('div');
+      d.className = 'emoji-panel-label';
+      d.textContent = txt;
+      panel.appendChild(d);
+    };
+    mkLabel('Эмодзи — вставить в текст');
+    EMOJIS.forEach(e => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'emoji-btn';
+      b.textContent = e;
+      b.addEventListener('click', () => {
+        const input = mobile ? els.mInput : els.input;
+        if (!input) return;
+        input.value += e;
+        input.dispatchEvent(new Event('input', { bubbles: true }));
+        input.focus();
+      });
+      panel.appendChild(b);
+    });
+    mkLabel('Стикеры — отправить сразу');
+    STICKERS.forEach(e => {
+      const b = document.createElement('button');
+      b.type = 'button';
+      b.className = 'sticker-btn';
+      b.textContent = e;
+      b.addEventListener('click', () => sendMessage(e));
+      panel.appendChild(b);
+    });
+  }
+
+  function toggleEmojiPanel(mobile) {
+    const panel = document.getElementById(mobile ? 'm-emoji-panel' : 'emoji-panel');
+    const other = document.getElementById(mobile ? 'emoji-panel' : 'm-emoji-panel');
+    if (other) other.classList.add('hidden');
+    if (panel) panel.classList.toggle('hidden');
+  }
+
+  // Инициализация: панели, отмена ответа, клики по сообщениям (цитата/фото)
+  buildEmojiPanel(document.getElementById('emoji-panel'), false);
+  buildEmojiPanel(document.getElementById('m-emoji-panel'), true);
+  document.getElementById('btn-emoji')?.addEventListener('click', () => toggleEmojiPanel(false));
+  document.getElementById('m-btn-emoji')?.addEventListener('click', () => toggleEmojiPanel(true));
+  document.getElementById('btn-reply-cancel')?.addEventListener('click', clearReply);
+  document.getElementById('m-btn-reply-cancel')?.addEventListener('click', clearReply);
+  document.addEventListener('keydown', (e) => {
+    if (e.key !== 'Escape') return;
+    document.getElementById('lightbox')?.classList.add('hidden');
+    clearReply();
+  });
+  [els.messages, els.mMessages].forEach(container => {
+    if (!container) return;
+    container.addEventListener('click', (e) => {
+      const prev = e.target.closest ? e.target.closest('.reply-preview') : null;
+      if (prev) {
+        const target = document.querySelector(`.message[data-message-id="${prev.dataset.replyId}"]`);
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.classList.add('flash');
+          setTimeout(() => target.classList.remove('flash'), 1300);
+        }
+        return;
+      }
+      if (e.target.tagName === 'IMG' && e.target.classList.contains('media-preview')) {
+        openLightbox(e.target.src);
+      }
+    });
+  });
 
   function scrollToBottom() {
     [els.messages, els.mMessages].forEach(c => { if (c) c.scrollTop = c.scrollHeight; });

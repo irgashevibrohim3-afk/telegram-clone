@@ -30,7 +30,7 @@ from app.schemas.chat import (
     InviteLinkCreate,
     InviteLinkOut,
 )
-from app.services.message_service import get_messages
+from app.services.message_service import get_messages, get_read_counts
 from app.schemas.message import MessageOut
 from datetime import datetime, timezone
 
@@ -218,6 +218,8 @@ async def list_members(
             "first_name": m.user.first_name,
             "last_name": m.user.last_name,
             "avatar_url": m.user.avatar_url,
+            "is_online": m.user.is_online,
+            "last_seen_at": m.user.last_seen_at.isoformat() if m.user.last_seen_at else None,
             "role": m.role,
             "is_muted": m.is_muted,
             "joined_at": m.joined_at,
@@ -310,6 +312,8 @@ async def get_chat_messages(
         result = await db.execute(select(User).where(User.id.in_(sender_ids)))
         users = {u.id: u for u in result.scalars().all()}
 
+    read_counts = await get_read_counts(db, chat_id, messages)
+
     out = []
     for m in messages:
         sender = users.get(m.sender_id)
@@ -340,6 +344,6 @@ async def get_chat_messages(
             deleted_for_all=m.deleted_for_all,
             created_at=m.created_at,
             reactions=[],
-            read_count=0,
+            read_count=read_counts.get(m.id, 0),
         ))
     return out

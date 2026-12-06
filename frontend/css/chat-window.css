@@ -177,3 +177,50 @@
   width: 0%;
   transition: width 0.1s;
 }
+
+/* === Часть 1: ответы, эмодзи/стикеры, просмотр фото === */
+.reply-bar {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 6px 14px;
+  background: var(--tg-card-bg);
+  border-left: 3px solid var(--tg-accent);
+  color: var(--tg-text-secondary);
+  font-size: 13px;
+}
+.reply-bar span { flex: 1; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; text-align: left; }
+.reply-preview { cursor: pointer; }
+.emoji-panel {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  padding: 10px 14px;
+  background: var(--tg-card-bg);
+  border-top: 1px solid var(--tg-border);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.emoji-panel-label { flex-basis: 100%; font-size: 12px; color: var(--tg-text-secondary); margin-top: 2px; }
+.emoji-btn { font-size: 24px; line-height: 1; background: transparent; border: 0; cursor: pointer; padding: 4px; border-radius: 8px; }
+.emoji-btn:hover { background: var(--tg-bubble-other-hover); }
+.sticker-btn { font-size: 44px; line-height: 1; background: transparent; border: 0; cursor: pointer; padding: 4px; border-radius: 12px; }
+.sticker-btn:hover { background: var(--tg-bubble-other-hover); }
+.sticker-message { font-size: 68px; line-height: 1.1; padding: 4px 2px; }
+img.media-preview { cursor: zoom-in; }
+.lightbox {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.92);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 4000;
+  cursor: zoom-out;
+}
+.lightbox img { max-width: 95vw; max-height: 95vh; border-radius: 8px; }
+.message.flash { animation: msgflash 1.2s ease; }
+@keyframes msgflash {
+  0% { background: rgba(34,152,245,0.45); }
+  100% { background: transparent; }
+}

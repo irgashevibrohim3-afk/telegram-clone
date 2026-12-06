@@ -52,7 +52,7 @@ TC.WS = (function() {
   }
 
   function sendTyping(chatId, typing = true) {
-    send({ type: 'typing', payload: { chat_id, typing } });
+    send({ type: 'typing', payload: { chat_id: chatId, typing } });
   }
 
   function sendMessage(chatId, text, replyTo) {
@@ -78,7 +78,14 @@ TC.WS = (function() {
         TC.UI.showTyping(msg.payload.user_id, msg.payload.chat_id);
         break;
       case 'message_read':
+        if (msg.payload.chat_id === TC.Chat.currentChatId) TC.Messages.loadMessages(TC.Chat.currentChatId);
         TC.Chat.loadChats();
+        break;
+      case 'user_status':
+        if (TC.Chat && TC.Chat.otherUserId && msg.payload.user_id === TC.Chat.otherUserId) {
+          const sub = document.getElementById('chat-subtitle');
+          if (sub) sub.textContent = msg.payload.is_online ? TC.I18n.t('online') : TC.I18n.t('seen_recently');
+        }
         break;
     }
   }

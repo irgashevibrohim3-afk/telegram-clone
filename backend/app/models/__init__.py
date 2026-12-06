@@ -10,6 +10,7 @@ from app.models.message_reaction import MessageReaction
 from app.models.message_read import MessageRead
 from app.models.message_pin import MessagePin
 from app.models.push_subscription import PushSubscription
+from app.models.media_file import MediaFile
 
 __all__ = [
     "Base",
@@ -23,4 +24,5 @@ __all__ = [
     "MessageRead",
     "MessagePin",
     "PushSubscription",
+    "MediaFile",
 ]

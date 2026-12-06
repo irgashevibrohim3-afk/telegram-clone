@@ -35,6 +35,7 @@ class UserOut(BaseSchema):
 
 
 class UserUpdate(BaseSchema):
+    username: Optional[str] = Field(default=None, min_length=3, max_length=64)
     first_name: Optional[str] = Field(default=None, max_length=128)
     last_name: Optional[str] = Field(default=None, max_length=128)
     bio: Optional[str] = None

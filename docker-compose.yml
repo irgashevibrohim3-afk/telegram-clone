@@ -38,7 +38,7 @@ services:
       ARGON2_SECRET: dev-argon2-secret
       APP_ENV: development
       APP_DEBUG: false
-      STORAGE_BACKEND: local
+      STORAGE_BACKEND: db
       LOCAL_MEDIA_DIR: /app/media
       REDIS_URL: redis://redis:6379/0
       USE_REDIS_PUBSUB: false

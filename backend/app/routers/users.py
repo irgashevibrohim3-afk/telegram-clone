@@ -1,6 +1,6 @@
 from fastapi import APIRouter, Depends, HTTPException, status, UploadFile, File
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
+from sqlalchemy import select, func
 
 from app.database import get_db
 from app.deps import get_current_user
@@ -64,6 +64,22 @@ async def update_my_profile(
         user.language = data.language
     if data.theme is not None:
         user.theme = data.theme
+
+    if data.username is not None:
+        clean = data.username.strip().lstrip("@").strip()
+        if clean and clean.lower() != (user.username or "").lower():
+            exists = await db.execute(
+                select(User).where(
+                    func.lower(User.username) == clean.lower(),
+                    User.id != user.id,
+                )
+            )
+            if exists.scalar_one_or_none():
+                raise HTTPException(
+                    status_code=status.HTTP_409_CONFLICT,
+                    detail="Этот username уже занят",
+                )
+            user.username = clean
 
     await db.commit()
     await db.refresh(user)

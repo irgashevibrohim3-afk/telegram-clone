@@ -3,6 +3,7 @@ TC.Chat = (function() {
   let currentChatId = null;
   let currentChatType = null;
   let currentChatTitle = null;
+  let otherUserId = null;
 
   const els = {
     chatList: document.getElementById('chat-list'),
@@ -113,9 +114,35 @@ TC.Chat = (function() {
     if (els.chatEmpty) els.chatEmpty.classList.add('hidden');
     if (els.chatTitle) els.chatTitle.textContent = title || '';
     if (els.mChatTitle) els.mChatTitle.textContent = title || '';
-    if (els.chatSubtitle) els.chatSubtitle.textContent = type === 'private' ? TC.I18n.t('online') : '';
     if (els.chatAvatar) els.chatAvatar.textContent = type === 'private' ? '👤' : type === 'group' ? '👥' : '📢';
     if (els.mChatAvatar) els.mChatAvatar.textContent = type === 'private' ? '👤' : type === 'group' ? '👥' : '📢';
+    // Реальный статус собеседника (онлайн/был недавно) и его аватар —
+    // раньше здесь всегда висел статичный «Онлайн».
+    otherUserId = null;
+    if (els.chatSubtitle) els.chatSubtitle.textContent = '';
+    try {
+      const members = await TC.Api.get(`/chats/${chatId}/members`);
+      const me = TC.Storage.get('tc_user');
+      const other = (members || []).find(mm => !me || mm.user_id !== me.id);
+      if (type === 'private' && other) {
+        otherUserId = other.user_id;
+        if (els.chatSubtitle) {
+          els.chatSubtitle.textContent = other.is_online
+            ? TC.I18n.t('online')
+            : TC.I18n.t('seen_recently');
+        }
+        const avatarHtml = other.avatar_url
+          ? `<img src="${other.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>`
+          : null;
+        [els.chatAvatar, els.mChatAvatar].forEach(av => {
+          if (!av) return;
+          if (avatarHtml) av.innerHTML = avatarHtml;
+          else av.textContent = '👤';
+        });
+      } else if (els.chatSubtitle) {
+        els.chatSubtitle.textContent = `${(members || []).length} ${TC.I18n.current === 'ru' ? 'участников' : 'members'}`;
+      }
+    } catch {}
 
     document.querySelectorAll('.chat-item').forEach(el => {
       el.classList.toggle('active', parseInt(el.dataset.chatId) === chatId);
@@ -265,6 +292,7 @@ TC.Chat = (function() {
     searchUsers,
     renderContacts,
     get currentChatId() { return currentChatId; },
+    get otherUserId() { return otherUserId; },
     get currentChatType() { return currentChatType; }
   };
 })();
