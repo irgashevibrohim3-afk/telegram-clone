@@ -116,6 +116,35 @@ async def websocket_endpoint(
                 if chat_id:
                     manager.leave_chat(websocket, chat_id)
 
+            elif event_type == "typing":
+                chat_id = payload.get("chat_id")
+                if chat_id:
+                    members = []
+                    try:
+                        from app.services.chat_service import get_chat_members
+                        from app.database import async_session_maker as _asm
+                        async with _asm() as _db:
+                            members = await get_chat_members(_db, chat_id)
+                        for m in members:
+                            if m.user_id != (user.id if user else None):
+                                await manager.send_personal_message(
+                                    {
+                                        "type": "user_typing",
+                                        "payload": {
+                                            "chat_id": chat_id,
+                                            "user_id": user.id if user else None,
+                                        },
+                                    },
+                                    m.user_id,
+                                )
+                    except Exception:
+                        pass
+
+            elif event_type == "send_message":
+                # Сообщение уже сохранено через REST — через WS это лишь сигнал
+                # для других клиентов (broadcast выполняет REST-эндпоинт).
+                pass
+
             elif event_type == "ping":
                 await websocket.send_text(json.dumps(
                     make_event("pong", {}), ensure_ascii=False

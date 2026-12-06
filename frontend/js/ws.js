@@ -71,6 +71,7 @@ TC.WS = (function() {
         break;
       case 'message_edited':
       case 'message_deleted':
+      case 'reaction_updated':
         if (msg.payload.chat_id === TC.Chat.currentChatId) TC.Messages.loadMessages(TC.Chat.currentChatId);
         break;
       case 'user_typing':

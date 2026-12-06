@@ -18,6 +18,8 @@ from app.services.message_service import (
     pin_message,
     unpin_message,
 )
+from app.services.chat_service import get_chat_members
+from app.websocket.manager import manager
 from app.schemas.message import (
     MessageCreate,
     MessageOut,
@@ -28,6 +30,30 @@ from sqlalchemy import select
 from sqlalchemy.orm import selectinload
 
 router = APIRouter(prefix="/messages", tags=["messages"])
+
+
+async def broadcast_event(
+    db: AsyncSession,
+    chat_id: int,
+    event_type: str,
+    payload: dict,
+    exclude_id: Optional[int] = None,
+) -> None:
+    """
+    Рассылает realtime-событие всем участникам чата, которые сейчас онлайн.
+    Ошибки здесь не должны ронять основной запрос — поэтому всё в try.
+    """
+    try:
+        members = await get_chat_members(db, chat_id)
+        for member in members:
+            if exclude_id is not None and member.user_id == exclude_id:
+                continue
+            await manager.send_personal_message(
+                {"type": event_type, "payload": payload},
+                member.user_id,
+            )
+    except Exception:
+        pass
 
 
 def _message_to_out(m: Message, sender: Optional[User]) -> MessageOut:
@@ -80,6 +106,21 @@ async def send_message_endpoint(
         .options(selectinload(Message.sender))
     )
     message = result.scalar_one()
+
+    # Realtime: сообщение сразу появляется у собеседника без перезагрузки
+    await broadcast_event(
+        db,
+        message.chat_id,
+        "new_message",
+        {
+            "chat_id": message.chat_id,
+            "message_id": message.id,
+            "text": message.text,
+            "sender_id": message.sender_id,
+            "sender_name": message.sender.first_name or message.sender.username,
+        },
+        exclude_id=message.sender_id,
+    )
 
     return MessageOut(
         id=message.id,
@@ -177,6 +218,13 @@ async def edit_message_endpoint(
     if not message:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
 
+    await broadcast_event(
+        db,
+        message.chat_id,
+        "message_edited",
+        {"chat_id": message.chat_id, "message_id": message.id, "text": message.text},
+    )
+
     return MessageOut(
         id=message.id,
         chat_id=message.chat_id,
@@ -215,9 +263,21 @@ async def delete_message_endpoint(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
+    # chat_id нужен ДО удаления — иначе некому расслать событие
+    row = await db.execute(select(Message).where(Message.id == message_id))
+    msg_before = row.scalar_one_or_none()
+
     ok = await delete_message(db, message_id, current_user.id, for_all=for_all)
     if not ok:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
+
+    if for_all and msg_before:
+        await broadcast_event(
+            db,
+            msg_before.chat_id,
+            "message_deleted",
+            {"chat_id": msg_before.chat_id, "message_id": message_id},
+        )
 
 
 @router.post("/{message_id}/read", status_code=status.HTTP_204_NO_CONTENT)
@@ -227,6 +287,15 @@ async def read_message(
     db: AsyncSession = Depends(get_db),
 ):
     await mark_message_read(db, message_id, current_user.id)
+    row = await db.execute(select(Message.chat_id).where(Message.id == message_id))
+    chat_id = row.scalar_one_or_none()
+    if chat_id:
+        await broadcast_event(
+            db,
+            chat_id,
+            "message_read",
+            {"chat_id": chat_id, "message_id": message_id, "reader_id": current_user.id},
+        )
 
 
 @router.post("/{message_id}/reactions", status_code=status.HTTP_204_NO_CONTENT)
@@ -238,6 +307,15 @@ async def add_reaction_endpoint(
 ):
     data.message_id = message_id
     await add_reaction(db, message_id, current_user.id, data)
+    row = await db.execute(select(Message.chat_id).where(Message.id == message_id))
+    chat_id = row.scalar_one_or_none()
+    if chat_id:
+        await broadcast_event(
+            db,
+            chat_id,
+            "reaction_updated",
+            {"chat_id": chat_id, "message_id": message_id, "emoji": data.emoji},
+        )
 
 
 @router.get("/search", response_model=List[MessageOut])

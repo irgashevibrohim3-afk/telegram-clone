@@ -11,7 +11,8 @@ class ConnectionManager:
         self.chat_connections: Dict[int, Set[WebSocket]] = {}
 
     async def connect(self, websocket: WebSocket, user_id: int) -> None:
-        await websocket.accept()
+        # websocket.accept() уже вызван в эндпоинте /ws — здесь только регистрация,
+        # иначе повторный accept роняет соединение (RuntimeError в ASGI)
         self.active_connections.setdefault(user_id, set()).add(websocket)
 
     def disconnect(self, websocket: WebSocket, user_id: int) -> None:
