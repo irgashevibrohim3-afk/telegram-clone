@@ -75,9 +75,11 @@ if _frontend_dir and os.path.isdir(_frontend_dir):
 @app.websocket("/ws")
 async def websocket_endpoint(
     websocket: WebSocket,
-    token: str = Depends(get_current_user_ws),
+    token: str | None = None,
 ):
-    user = token
+    user = await get_current_user_ws(websocket, token)
+    if user is None:
+        return
     await manager.connect(websocket, user.id)
 
     try:
