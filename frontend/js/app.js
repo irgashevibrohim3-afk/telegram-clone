@@ -4,7 +4,7 @@ TC.App = (function() {
   let swReloaded = false;
   // Версия этой страницы. Сравнивается с /version.json на сервере:
   // если сервер новее — вкладка обновится сама.
-  const APP_VERSION = 7;
+  const APP_VERSION = 8;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
@@ -98,7 +98,13 @@ TC.App = (function() {
   function switchScreen(screenId) {
     screens.forEach(s => {
       const el = document.getElementById(s);
-      if (el) el.classList.toggle('active', s === screenId);
+      if (el) {
+        el.classList.toggle('active', s === screenId);
+        // КРИТИЧНО: .hidden { display:none !important } перекрывает
+        // .mobile-screen.active — без снятия hidden экран чата/профиля/
+        // контактов остаётся невидимым (чёрный экран на телефоне).
+        el.classList.toggle('hidden', s !== screenId);
+      }
     });
     currentScreen = screenId;
     if (screenId === 'mobile-chats') TC.Chat.loadChats();
