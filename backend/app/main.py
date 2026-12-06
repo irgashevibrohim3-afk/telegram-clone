@@ -158,6 +158,29 @@ async def websocket_endpoint(
                     except Exception:
                         pass
 
+            elif event_type in ("call_offer", "call_answer", "call_ice", "call_hangup"):
+                # Сигналинг звонков: пересылаем SDP/ICE всем остальным
+                # участникам чата (WebRTC-пир получает только собеседник).
+                chat_id = payload.get("chat_id")
+                if chat_id and user:
+                    try:
+                        from app.services.chat_service import get_chat_members
+                        from app.database import async_session_maker as _asm
+
+                        async with _asm() as _db:
+                            _members = await get_chat_members(_db, chat_id)
+                        _fwd = dict(payload)
+                        _fwd["from_user_id"] = user.id
+                        _fwd["from_name"] = user.first_name or user.username
+                        for _m in _members:
+                            if _m.user_id != user.id:
+                                await manager.send_personal_message(
+                                    {"type": event_type, "payload": _fwd},
+                                    _m.user_id,
+                                )
+                    except Exception:
+                        pass
+
             elif event_type == "send_message":
                 # Сообщение уже сохранено через REST — через WS это лишь сигнал
                 # для других клиентов (broadcast выполняет REST-эндпоинт).
@@ -206,17 +229,17 @@ async def update_page(request: Request):
     index_path = os.path.join(_frontend_dir, "index.html")
     if not _frontend_dir or not os.path.isfile(index_path):
         raise HTTPException(status_code=404, detail="Not Found")
-    # Отдаём HTML с уникальными метками ассетов (?v=11&u=<время>): такой URL
+    # Отдаём HTML с уникальными метками ассетов (?v=12&u=<время>): такой URL
     # старый Service Worker гарантированно не найдёт в своём кэше (даже если
     # Safari ignoreSearch ведёт себя странно) и сходит в сеть за свежим файлом.
-    # Версию ?v=11 держать в синхронности с version.json / CACHE_NAME в sw.js.
+    # Версию ?v=12 держать в синхронности с version.json / CACHE_NAME в sw.js.
     import re
     import time
 
     with open(index_path, "rb") as f:
         content = f.read()
     stamp = str(int(time.time() * 1000)).encode()
-    content = re.sub(rb"\?v=\d+", b"?v=11&u=" + stamp, content)
+    content = re.sub(rb"\?v=\d+", b"?v=12&u=" + stamp, content)
     return Response(
         content=content,
         media_type="text/html",

@@ -126,7 +126,9 @@ TC.Messages = (function() {
     }
     if (m.media_url) {
       if (m.media_type === 'photo') html += `<img class="media-preview" src="${m.media_url}" alt="" />`;
-      else if (m.media_type === 'video') html += `<video class="media-preview" controls src="${m.media_url}"></video>`;
+      else if (m.media_type === 'video') html += (m.duration != null)
+        ? `<video class="media-preview video-circle" src="${m.media_url}" muted loop playsinline preload="metadata"></video>`
+        : `<video class="media-preview" controls src="${m.media_url}"></video>`;
       else if (m.media_type === 'voice' || m.media_type === 'audio') html += `<audio class="media-preview" controls preload="metadata" src="${m.media_url}"></audio>`;
       else if (m.media_type === 'sticker') html += `<img class="media-preview sticker-message" src="${m.media_url}" alt="" />`;
       else html += `<div class="file-msg"><div class="file-icon">📎</div><div class="file-name">${TC.UI.escapeHtml(m.media_file_name || 'file')}</div><div class="file-size">${(m.media_file_size / 1024 / 1024).toFixed(2)} МБ</div></div>`;
@@ -382,6 +384,30 @@ TC.Messages = (function() {
       }
     });
   });
+
+  // Видеокружки играют, только когда видны на экране
+  if ('IntersectionObserver' in window) {
+    const circleObserver = new IntersectionObserver((entries) => {
+      entries.forEach(en => {
+        const v = en.target;
+        if (en.isIntersecting) {
+          v.play().catch(() => {});
+        } else {
+          v.pause();
+        }
+      });
+    }, { threshold: 0.4 });
+    const observeCircles = () => {
+      document.querySelectorAll('video.video-circle:not([data-observed])').forEach(v => {
+        v.dataset.observed = '1';
+        circleObserver.observe(v);
+      });
+    };
+    [els.messages, els.mMessages].forEach(c => {
+      if (c) new MutationObserver(observeCircles).observe(c, { childList: true, subtree: true });
+    });
+    observeCircles();
+  }
 
   function scrollToBottom() {
     [els.messages, els.mMessages].forEach(c => { if (c) c.scrollTop = c.scrollHeight; });

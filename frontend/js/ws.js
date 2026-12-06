@@ -59,6 +59,10 @@ TC.WS = (function() {
     send({ type: 'send_message', payload: { chat_id: chatId, text, reply_to_message_id: replyTo } });
   }
 
+  function sendCallSignal(type, payload) {
+    send({ type, payload });
+  }
+
   function handleEvent(msg) {
     switch (msg.type) {
       case 'new_message':
@@ -87,6 +91,18 @@ TC.WS = (function() {
           if (sub) sub.textContent = msg.payload.is_online ? TC.I18n.t('online') : TC.I18n.t('seen_recently');
         }
         break;
+      case 'call_offer':
+        if (TC.Calls) TC.Calls.onIncomingOffer(msg.payload);
+        break;
+      case 'call_answer':
+        if (TC.Calls) TC.Calls.onAnswer(msg.payload);
+        break;
+      case 'call_ice':
+        if (TC.Calls) TC.Calls.onIce(msg.payload);
+        break;
+      case 'call_hangup':
+        if (TC.Calls) TC.Calls.hangup(true);
+        break;
     }
   }
 
@@ -107,6 +123,7 @@ TC.WS = (function() {
     joinChat,
     sendTyping,
     sendMessage,
+    sendCallSignal,
     handleEvent,
     showTyping
   };

@@ -18,8 +18,11 @@ async def upload_file(
     current_user: User = Depends(get_current_user),
     db: AsyncSession = Depends(get_db),
 ):
-    validate_file(file)
-    result = await save_uploaded_file(file)
+    try:
+        validate_file(file)
+        result = await save_uploaded_file(file)
+    except ValueError as e:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(e))
     return result
 
 

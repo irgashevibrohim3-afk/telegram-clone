@@ -1,7 +1,7 @@
 // Кэш-версия. При каждом изменении JS/CSS в её номере надо поднимать единицу —
 // иначе старые файлы останутся в кэше и на сервере появятся правки,
 // а в браузере продолжит работать старая версия.
-const CACHE_NAME = "telegram-clone-v11";
+const CACHE_NAME = "telegram-clone-v12";
 
 const STATIC_ASSETS = [
   "/",
@@ -24,6 +24,7 @@ const STATIC_ASSETS = [
   "/js/notifications.js",
   "/js/drafts.js",
   "/js/media.js",
+  "/js/calls.js",
   "/js/ui.js",
   "/js/auth.js",
   "/js/chat.js",
