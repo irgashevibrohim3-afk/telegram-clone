@@ -190,7 +190,7 @@ TC.Media = {
       return;
     }
     const isVideo = mode === 'circle';
-    const blobType = mime || (isVideo ? 'video/webm' : 'audio/webm');
+    const blobType = (mime || (isVideo ? 'video/webm' : 'audio/webm')).split(';')[0].trim();
     const ext = blobType.includes('mp4') ? (isVideo ? 'mp4' : 'm4a')
       : blobType.includes('ogg') ? 'ogg' : 'webm';
     const blob = new Blob(this.chunks, { type: blobType });

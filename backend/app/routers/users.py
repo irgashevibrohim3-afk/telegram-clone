@@ -113,7 +113,8 @@ async def upload_avatar(
 ):
     validate_file(file)
 
-    if file.content_type not in {"image/jpeg", "image/png", "image/webp"}:
+    ct = (file.content_type or "").split(";")[0].strip().lower()
+    if ct not in {"image/jpeg", "image/png", "image/webp"}:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Аватар должен быть изображением (jpeg, png, webp)",
