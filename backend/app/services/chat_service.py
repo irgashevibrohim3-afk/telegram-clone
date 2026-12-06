@@ -45,6 +45,27 @@ async def create_chat(
     data: ChatCreate,
 ) -> Chat:
     """Создаёт личный чат, группу или канал."""
+    # Личный чат: если у этих двоих уже есть диалог — возвращаем его,
+    # а не плодим дубли при каждом клике по пользователю из поиска.
+    if data.type == "private" and data.participant_ids and len(data.participant_ids) == 1:
+        other_id = data.participant_ids[0]
+        if other_id != creator.id:
+            both_members = (
+                select(ChatMember.chat_id)
+                .where(ChatMember.user_id.in_([creator.id, other_id]))
+                .group_by(ChatMember.chat_id)
+                .having(func.count(ChatMember.user_id) == 2)
+            )
+            result = await db.execute(
+                select(Chat)
+                .where(Chat.id.in_(both_members), Chat.type == "private")
+                .order_by(Chat.updated_at.desc())
+                .limit(1)
+            )
+            existing = result.scalar_one_or_none()
+            if existing:
+                return existing
+
     chat = Chat(
         type=data.type,
         title=data.title,

@@ -132,6 +132,92 @@ TC.Chat = (function() {
     } catch { return []; }
   }
 
+  // ===== Поиск людей по username =====
+  let searchTimer = null;
+
+  async function runSearch(query) {
+    const users = await searchUsers(query);
+    renderUserResults(users, query);
+  }
+
+  function renderUserResults(users, query) {
+    const render = (container) => {
+      if (!container) return;
+      container.innerHTML = '';
+      if (!users.length) {
+        const empty = document.createElement('div');
+        empty.className = 'chat-item-empty';
+        empty.style.cssText = 'padding:20px 16px;color:var(--tg-text-secondary);text-align:center';
+        empty.textContent = `Ничего не найдено по «${query}»`;
+        container.appendChild(empty);
+        return;
+      }
+      users.forEach(u => {
+        const name = `${u.first_name || ''} ${u.last_name || ''}`.trim() || u.username;
+        const item = document.createElement('div');
+        item.className = 'chat-item';
+        item.dataset.userId = u.id;
+        item.innerHTML = `
+          <div class="chat-item-avatar">${u.avatar_url ? `<img src="${u.avatar_url}" style="width:100%;height:100%;object-fit:cover;border-radius:50%"/>` : '👤'}</div>
+          <div class="chat-item-info">
+            <div class="chat-item-header">
+              <div class="chat-item-title">${TC.UI.escapeHtml(name)}</div>
+            </div>
+            <div class="chat-item-preview">
+              <div class="chat-item-text">@${TC.UI.escapeHtml(u.username)}${u.is_online ? ' · ' + TC.I18n.t('online_now') : ''}</div>
+            </div>
+          </div>
+        `;
+        item.addEventListener('click', async () => {
+          clearSearch();
+          await createChat('private', undefined, [u.id]);
+        });
+        container.appendChild(item);
+      });
+    };
+    render(els.chatList);
+    render(els.mChatList);
+  }
+
+  function clearSearch() {
+    if (els.chatSearch) els.chatSearch.value = '';
+    if (els.mChatSearch) els.mChatSearch.value = '';
+    loadChats();
+  }
+
+  function handleSearchInput(value) {
+    clearTimeout(searchTimer);
+    const q = (value || '').trim();
+    if (!q) {
+      loadChats();
+      return;
+    }
+    searchTimer = setTimeout(() => runSearch(q), 250);
+  }
+
+  function initSearch() {
+    if (els.chatSearch) {
+      els.chatSearch.addEventListener('input', (e) => handleSearchInput(e.target.value));
+      els.chatSearch.addEventListener('keydown', (e) => {
+        if (e.key === 'Escape') clearSearch();
+      });
+    }
+    if (els.mChatSearch) {
+      els.mChatSearch.addEventListener('input', (e) => handleSearchInput(e.target.value));
+    }
+    // Мобильная лупа: показать/скрыть строку поиска
+    document.getElementById('m-btn-search')?.addEventListener('click', () => {
+      const bar = document.getElementById('mobile-search-bar');
+      bar?.classList.remove('hidden');
+      els.mChatSearch?.focus();
+    });
+    document.getElementById('m-btn-close-search')?.addEventListener('click', () => {
+      document.getElementById('mobile-search-bar')?.classList.add('hidden');
+      clearSearch();
+    });
+  }
+  initSearch();
+
   async function renderContacts(filter = '') {
     try {
       const users = await TC.Api.get(`/users/search?q=${encodeURIComponent(filter)}`);
