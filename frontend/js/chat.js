@@ -83,6 +83,17 @@ TC.Chat = (function() {
       mContainer.appendChild(mItem);
     });
 
+    // Пустой список: подсказка вместо белого экрана (особенно важно на телефоне,
+    // где новый пользователь видит только пустой список чатов)
+    if (!chats.length) {
+      const empty = document.createElement('div');
+      empty.className = 'chat-item-empty';
+      empty.style.cssText = 'padding:28px 22px;color:var(--tg-text-secondary);text-align:center;line-height:1.6';
+      empty.textContent = 'Пока нет чатов. Найдите друга в поиске по @username.';
+      container.appendChild(empty);
+      mContainer.appendChild(empty.cloneNode(true));
+    }
+
     if (els.badge) {
       els.badge.textContent = unreadTotal;
       els.badge.classList.toggle('hidden', unreadTotal === 0);

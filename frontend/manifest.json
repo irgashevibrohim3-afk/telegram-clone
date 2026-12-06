@@ -2,6 +2,7 @@
   "name": "TelegramClone",
   "short_name": "TelegramClone",
   "description": "Мессенджер в стиле Telegram на FastAPI + vanilla JS",
+  "id": "/",
   "start_url": "/",
   "display": "standalone",
   "orientation": "portrait",
@@ -11,15 +12,22 @@
   "categories": ["communication", "social"],
   "icons": [
     {
-      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%232298f5'/><text x='50' y='60' font-family='Arial' font-size='50' text-anchor='middle' fill='%23ffffff'>T</text></svg>",
+      "src": "/icon-192.png",
       "sizes": "192x192",
-      "type": "image/svg+xml",
-      "purpose": "any maskable"
+      "type": "image/png",
+      "purpose": "any"
     },
     {
-      "src": "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%232298f5'/><text x='50' y='60' font-family='Arial' font-size='50' text-anchor='middle' fill='%23ffffff'>T</text></svg>",
+      "src": "/icon-512.png",
       "sizes": "512x512",
-      "type": "image/svg+xml"
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "/icon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
     }
   ]
 }

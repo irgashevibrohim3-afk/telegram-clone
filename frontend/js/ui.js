@@ -4,19 +4,71 @@ TC.UI = {
   init() {
     this.initTheme();
     this.initMobileNav();
+    this.initInstall();
     this.initContextMenu();
     this.initModals();
     this.initTypingIndicator();
   },
   initTheme() {
     const theme = TC.Storage.getTheme();
-    document.documentElement.setAttribute('data-theme', theme);
+    this.applyThemeAttr(theme);
     const sel = document.getElementById('settings-theme');
     if (sel) sel.value = theme;
+    // «Системная» тема следит за темой телефона в реальном времени
+    if (window.matchMedia) {
+      const mq = window.matchMedia('(prefers-color-scheme: dark)');
+      const onChange = () => {
+        if (TC.Storage.getTheme() === 'system') {
+          this.applyThemeAttr('system');
+          this.syncThemeUI();
+        }
+      };
+      if (mq.addEventListener) mq.addEventListener('change', onChange);
+      else if (mq.addListener) mq.addListener(onChange);
+    }
+    this.syncThemeUI();
+  },
+  applyThemeAttr(theme) {
+    // data-theme="system" сам по себе тёмным не станет: атрибут всегда
+    // конкретный — dark или light, — а выбор «system» хранится отдельно.
+    const resolved = theme === 'system'
+      ? (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')
+      : theme;
+    document.documentElement.setAttribute('data-theme', resolved);
+  },
+  effectiveIsDark() {
+    return document.documentElement.getAttribute('data-theme') === 'dark';
+  },
+  syncThemeUI() {
+    const stored = TC.Storage.getTheme();
+    const names = { system: 'Системная', light: 'Светлая', dark: 'Тёмная' };
+    const mLabel = document.getElementById('m-theme-label');
+    if (mLabel) mLabel.textContent = names[stored] || 'Системная';
+    const sel = document.getElementById('settings-theme');
+    if (sel && sel.value !== stored) sel.value = stored;
+    const toggle = document.getElementById('m-btn-theme-toggle');
+    if (toggle) {
+      const dark = this.effectiveIsDark();
+      toggle.textContent = dark ? '☀️' : '🌙';
+      toggle.title = dark ? 'Светлая тема' : 'Тёмная тема';
+    }
+    const langLabel = document.getElementById('m-language-label');
+    if (langLabel) langLabel.textContent = (TC.I18n && TC.I18n.current === 'en') ? 'English' : 'Русский';
+  },
+  fillProfileInputs() {
+    try {
+      const user = TC.Storage.get('tc_user', null);
+      if (!user) return;
+      const f = document.getElementById('settings-first-name');
+      const l = document.getElementById('settings-last-name');
+      if (f && !f.value) f.value = user.first_name || '';
+      if (l && !l.value) l.value = user.last_name || '';
+    } catch {}
   },
   setTheme(theme) {
-    document.documentElement.setAttribute('data-theme', theme);
     TC.Storage.setTheme(theme);
+    this.applyThemeAttr(theme);
+    this.syncThemeUI();
   },
   initMobileNav() {
     const backs = document.querySelectorAll('.back-btn');
@@ -28,6 +80,69 @@ TC.UI = {
     if (mContactSearch) {
       mContactSearch.addEventListener('input', (e) => TC.Chat.renderContacts(e.target.value));
     }
+    // ☰ в шапке списка чатов — открыть профиль
+    document.getElementById('m-btn-menu')?.addEventListener('click', () => {
+      TC.App.switchScreen('mobile-profile');
+      if (TC.Auth && TC.Auth.initProfile) TC.Auth.initProfile();
+      this.syncThemeUI();
+    });
+    // 🌙/☀️ в шапке — тёмная тема в один клик
+    document.getElementById('m-btn-theme-toggle')?.addEventListener('click', () => {
+      this.setTheme(this.effectiveIsDark() ? 'light' : 'dark');
+    });
+    // Пункт «Тема» в профиле — цикл: системная → светлая → тёмная
+    document.getElementById('m-btn-theme')?.addEventListener('click', () => {
+      const order = ['system', 'light', 'dark'];
+      const cur = TC.Storage.getTheme();
+      this.setTheme(order[(order.indexOf(cur) + 1) % order.length]);
+    });
+    // Пункт «Язык» в профиле
+    document.getElementById('m-btn-language')?.addEventListener('click', () => {
+      TC.I18n.set(TC.I18n.current === 'ru' ? 'en' : 'ru');
+      this.syncThemeUI();
+    });
+    // Пункт «Активные сессии» в профиле
+    document.getElementById('m-btn-sessions')?.addEventListener('click', async () => {
+      try {
+        const data = await TC.Api.get('/sessions');
+        const list = Array.isArray(data) ? data : (data.items || []);
+        if (!list.length) { this.showToast('Активных сессий не найдено'); return; }
+        const lines = list.map((s, i) => {
+          const dev = s.device_name || s.user_agent || 'Устройство';
+          const ip = s.ip_address || s.ip || '';
+          return `${i + 1}. ${dev}${ip ? ' · ' + ip : ''}`;
+        });
+        alert(`Активные сессии (${list.length}):\n` + lines.join('\n'));
+      } catch { this.showToast('Не удалось загрузить сессии'); }
+    });
+    // ✏️ в профиле — окно настроек с редактированием имени
+    document.getElementById('m-btn-edit-profile')?.addEventListener('click', () => {
+      document.getElementById('modal-settings')?.classList.remove('hidden');
+      this.fillProfileInputs();
+    });
+  },
+  initInstall() {
+    // Запоминаем событие установки (Android/Chrome), чтобы показать
+    // настоящую кнопку «Установить»; где его нет — показываем инструкцию.
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      this._installPrompt = e;
+    });
+    const onClick = async () => {
+      if (this._installPrompt) {
+        this._installPrompt.prompt();
+        try { await this._installPrompt.userChoice; } catch {}
+        this._installPrompt = null;
+        return;
+      }
+      const ua = navigator.userAgent || '';
+      const isIOS = /iphone|ipad|ipod/i.test(ua);
+      this.showToast(isIOS
+        ? 'Нажмите «Поделиться» → «На экран Домой» — приложение появится на телефоне'
+        : 'Откройте сайт в Chrome (не внутри Telegram) → меню ⋮ → «Установить приложение»', 6000);
+    };
+    document.getElementById('btn-install-app')?.addEventListener('click', onClick);
+    document.getElementById('m-btn-install')?.addEventListener('click', onClick);
   },
   initContextMenu() {
     const menu = document.getElementById('context-menu');
@@ -88,12 +203,24 @@ TC.UI = {
   initModals() {
     document.getElementById('btn-settings')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.remove('hidden');
+      this.fillProfileInputs();
     });
     // Кнопка «Профиль» (👤) на десктопе открывает то же окно — блок профиля
     // теперь находится сверху окна настроек (p-profile-*).
     document.getElementById('btn-profile')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.remove('hidden');
       if (TC.Auth && TC.Auth.initProfile) TC.Auth.initProfile();
+      this.fillProfileInputs();
+    });
+    // Сохранить имя/фамилию (PATCH /users/me; пустое поле = не менять)
+    document.getElementById('settings-save-profile')?.addEventListener('click', async () => {
+      const f = (document.getElementById('settings-first-name')?.value || '').trim();
+      const l = (document.getElementById('settings-last-name')?.value || '').trim();
+      try {
+        await TC.Api.patch('/users/me', { first_name: f || null, last_name: l || null });
+        TC.UI.showToast('Профиль сохранён');
+        if (TC.Auth && TC.Auth.initProfile) await TC.Auth.initProfile();
+      } catch { TC.UI.showToast('Не удалось сохранить профиль'); }
     });
     document.getElementById('modal-close')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.add('hidden');
@@ -138,12 +265,12 @@ TC.UI = {
       });
     });
   },
-  showToast(msg) {
+  showToast(msg, ms = 2000) {
     const toast = document.createElement('div');
     toast.textContent = msg;
     toast.style.cssText = 'position:fixed;bottom:100px;left:50%;transform:translateX(-50%);background:rgba(0,0,0,0.75);color:#fff;padding:8px 14px;border-radius:20px;font-size:13px;z-index:3000;white-space:nowrap;';
     document.body.appendChild(toast);
-    setTimeout(() => toast.remove(), 2000);
+    setTimeout(() => toast.remove(), ms);
   },
   escapeHtml(text) {
     const div = document.createElement('div');

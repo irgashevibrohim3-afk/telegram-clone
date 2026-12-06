@@ -357,3 +357,4 @@
 .modal-body { padding: 20px; display: flex; flex-direction: column; gap: 16px; }
 .settings-item { display: flex; justify-content: space-between; align-items: center; gap: 12px; }
 .settings-item select { padding: 6px 10px; border: 1px solid var(--tg-input-border); border-radius: var(--tg-radius-sm); background: var(--tg-input-bg); color: var(--tg-text); font-size: 14px; }
+.settings-input { padding: 6px 10px; border: 1px solid var(--tg-input-border); border-radius: var(--tg-radius-sm); background: var(--tg-input-bg); color: var(--tg-text); font-size: 14px; width: 160px; max-width: 55%; }
