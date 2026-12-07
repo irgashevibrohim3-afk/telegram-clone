@@ -58,7 +58,7 @@ async def broadcast_event(
         pass
 
 
-def _message_to_out(m: Message, sender: Optional[User]) -> MessageOut:
+def _message_to_out(m: Message, sender: Optional[User], is_pinned: bool = False) -> MessageOut:
     """Собирает MessageOut из модели Message (реакции не подгружаются — считаются пустыми)."""
     return MessageOut(
         id=m.id,
@@ -88,6 +88,7 @@ def _message_to_out(m: Message, sender: Optional[User]) -> MessageOut:
         created_at=m.created_at,
         reactions=[],
         read_count=0,
+        is_pinned=is_pinned,
     )
 
 
@@ -184,6 +185,10 @@ async def list_messages(
     result = await db.execute(select(User).where(User.id.in_(sender_ids)))
     users = {u.id: u for u in result.scalars().all()}
     read_counts = await get_read_counts(db, chat_id, messages)
+    pin_result = await db.execute(
+        select(MessagePin.message_id).where(MessagePin.chat_id == chat_id)
+    )
+    pinned_ids = {row[0] for row in pin_result.all()}
 
     out = []
     for m in messages:
@@ -216,6 +221,7 @@ async def list_messages(
             created_at=m.created_at,
             reactions=[],
             read_count=read_counts.get(m.id, 0),
+            is_pinned=m.id in pinned_ids,
         ))
     return out
 
@@ -379,7 +385,7 @@ async def list_pinned_messages(
     if sender_ids:
         r = await db.execute(select(User).where(User.id.in_(sender_ids)))
         users = {u.id: u for u in r.scalars().all()}
-    return [_message_to_out(m, users.get(m.sender_id)) for m in messages]
+    return [_message_to_out(m, users.get(m.sender_id), is_pinned=True) for m in messages]
 
 
 @router.post("/{message_id}/pin", status_code=status.HTTP_204_NO_CONTENT)
@@ -394,6 +400,16 @@ async def pin_message_endpoint(
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
     await ensure_chat_member(db, current_user, message.chat_id)
     await pin_message(db, message.chat_id, message_id, current_user.id)
+    await broadcast_event(
+        db,
+        message.chat_id,
+        "message_pinned",
+        {
+            "chat_id": message.chat_id,
+            "message_id": message_id,
+            "text": message.text or message.media_file_name or "Вложение",
+        },
+    )
 
 
 @router.delete("/{message_id}/pin", status_code=status.HTTP_204_NO_CONTENT)
@@ -407,3 +423,9 @@ async def unpin_message_endpoint(
     if not message:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
     await unpin_message(db, message.chat_id, message_id)
+    await broadcast_event(
+        db,
+        message.chat_id,
+        "message_unpinned",
+        {"chat_id": message.chat_id, "message_id": message_id},
+    )

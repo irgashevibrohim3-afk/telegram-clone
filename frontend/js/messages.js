@@ -137,7 +137,7 @@ TC.Messages = (function() {
     if (m.reactions && m.reactions.length) {
       html += `<div class="reactions">${m.reactions.map(r => `<div class="reaction-item${r.me ? ' me' : ''}">${r.emoji}<span class="reaction-count">${r.count}</span></div>`).join('')}</div>`;
     }
-    html += `<div class="message-time">${time}</div>${status}`;
+    html += `${m.is_pinned ? '<span class="pin-mark" title="Закреплённое сообщение">📌</span>' : ''}<div class="message-time">${time}</div>${status}`;
     div.innerHTML = html;
     return div;
   }
@@ -233,10 +233,17 @@ TC.Messages = (function() {
   }
 
   async function editMessage(id) {
-    const m = document.querySelector(`.message[data-message-id="${id}"]`);
-    if (!m) return;
-    const bubble = m.querySelector('.message-bubble');
-    const oldText = bubble ? bubble.textContent : '';
+    const cached = messageCache.get(id) || messageCache.get(Number(id));
+    let oldText = cached ? cached.text : '';
+    if (!oldText) {
+      const m = document.querySelector(`.message[data-message-id="${id}"]`);
+      const bubble = m ? m.querySelector('.message-bubble') : null;
+      oldText = bubble ? bubble.textContent : '';
+    }
+    if (!oldText) {
+      TC.UI.showToast('Нельзя изменить это сообщение');
+      return;
+    }
     const newText = prompt(TC.I18n.t('edit_message_caption'), oldText);
     if (newText === null || newText === oldText) return;
     try {
@@ -269,7 +276,68 @@ TC.Messages = (function() {
   }
 
   async function pin(id) {
-    try { await TC.Api.post(`/messages/${id}/pin`); loadMessages(currentChatId); } catch {}
+    const cid = currentChatId;
+    if (!cid) return;
+    try {
+      const pins = await TC.Api.get(`/messages/pinned?chat_id=${cid}`);
+      const isPinned = Array.isArray(pins) && pins.some(p => Number(p.id) === Number(id));
+      if (isPinned) {
+        await TC.Api.del(`/messages/${id}/pin`);
+        TC.UI.showToast('Сообщение откреплено');
+      } else {
+        await TC.Api.post(`/messages/${id}/pin`, {});
+        TC.UI.showToast('Сообщение закреплено 📌');
+      }
+      loadMessages(cid);
+      if (TC.UI && TC.UI.showPinnedBar) TC.UI.showPinnedBar();
+    } catch (err) {
+      TC.UI.showToast(err.message || 'Не удалось закрепить');
+    }
+  }
+
+  async function forward(id) {
+    const el = document.querySelector(`.message[data-message-id="${id}"]`);
+    const cached = messageCache.get(id) || messageCache.get(Number(id));
+    const target = prompt('Кому переслать? Введите @username:');
+    if (!target || !target.trim()) return;
+    const name = target.trim().replace(/^@+/, '');
+    try {
+      const users = await TC.Api.get(`/users/search?q=${encodeURIComponent(name)}`);
+      const user = (users || []).find(u => (u.username || '').replace(/^@+/, '').toLowerCase() === name.toLowerCase())
+        || (users && users[0]);
+      if (!user) {
+        TC.UI.showToast('Пользователь не найден');
+        return;
+      }
+      const chat = await TC.Api.post('/chats', { type: 'private', participant_ids: [user.id] });
+      const payload = {
+        chat_id: chat.id,
+        forward_from_message_id: id,
+        forward_from_chat_id: currentChatId,
+      };
+      const img = el ? el.querySelector('img.media-preview') : null;
+      const vid = el ? el.querySelector('video.media-preview') : null;
+      const aud = el ? el.querySelector('audio.media-preview') : null;
+      if (img) {
+        payload.media_type = 'photo';
+        payload.media_url = img.getAttribute('src');
+        payload.text = '';
+      } else if (vid) {
+        payload.media_type = 'video';
+        payload.media_url = vid.getAttribute('src');
+        payload.text = '';
+      } else if (aud) {
+        payload.media_type = 'voice';
+        payload.media_url = aud.getAttribute('src');
+        payload.text = '';
+      } else {
+        payload.text = cached ? cached.text : '';
+      }
+      await TC.Api.post('/messages', payload);
+      TC.UI.showToast('Переслано');
+    } catch (err) {
+      TC.UI.showToast(err.message || 'Не удалось переслать');
+    }
   }
 
   async function copy(id) {
@@ -487,10 +555,12 @@ TC.Messages = (function() {
     loadMessages,
     sendMessage,
     editMessage,
+    edit: editMessage,
     deleteMessage,
     addReaction,
     markRead,
     pin,
+    forward,
     copy,
     replyTo,
     scrollToBottom,

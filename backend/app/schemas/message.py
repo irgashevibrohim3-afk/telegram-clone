@@ -61,6 +61,7 @@ class MessageOut(BaseSchema):
     created_at: datetime
     reactions: List[dict] = []
     read_count: int = 0
+    is_pinned: bool = False
 
 
 class MessageUpdate(BaseSchema):

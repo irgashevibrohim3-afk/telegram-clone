@@ -252,6 +252,16 @@ TC.UI = {
     const menu = mobile ? document.getElementById('m-context-menu') : document.getElementById('context-menu');
     if (!menu) return;
     this.contextMenu.messageId = messageId;
+    // Пункты зависят от автора: «Изменить» и «Удалить для всех» — только свои
+    const msgEl = document.querySelector(`.message[data-message-id="${messageId}"]`);
+    const mine = msgEl ? msgEl.classList.contains('me') : false;
+    menu.querySelectorAll('[data-action="edit"], [data-action="delete_for_all"]').forEach(el => {
+      el.style.display = mine ? '' : 'none';
+    });
+    const pinItem = menu.querySelector('[data-action="pin"]');
+    if (pinItem) {
+      pinItem.textContent = msgEl && msgEl.querySelector('.pin-mark') ? 'Открепить' : 'Закрепить';
+    }
     menu.style.left = `${x}px`;
     menu.style.top = `${y}px`;
     menu.classList.remove('hidden');
@@ -261,7 +271,7 @@ TC.UI = {
     if (!id) return;
     switch (action) {
       case 'reply': TC.Messages.replyTo(id); break;
-      case 'edit': TC.Messages.edit(id); break;
+      case 'edit': TC.Messages.editMessage(id); break;
       case 'delete': TC.Messages.deleteMessage(id, false); break;
       case 'delete_for_all': TC.Messages.deleteMessage(id, true); break;
       case 'forward': TC.Messages.forward(id); break;
@@ -399,39 +409,75 @@ TC.UI = {
         this.showChatOptions(e.currentTarget);
       });
     });
-    // Крестики у плашек закреплённого
-    document.getElementById('btn-close-pinned')?.addEventListener('click', () => {
+    // Крестики у плашек закреплённого — открепляют по-настоящему (как в Telegram)
+    const closePinned = async () => {
+      const bar = document.getElementById('pinned-bar');
+      const mid = bar ? bar.dataset.messageId : null;
       document.getElementById('pinned-bar')?.classList.add('hidden');
-    });
-    document.getElementById('m-btn-close-pinned')?.addEventListener('click', () => {
       document.getElementById('m-pinned-bar')?.classList.add('hidden');
+      if (mid) {
+        try { await TC.Api.del(`/messages/${mid}/pin`); } catch {}
+        if (TC.Chat.currentChatId) TC.Messages.loadMessages(TC.Chat.currentChatId);
+      }
+    };
+    document.getElementById('btn-close-pinned')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePinned();
+    });
+    document.getElementById('m-btn-close-pinned')?.addEventListener('click', (e) => {
+      e.stopPropagation();
+      closePinned();
+    });
+    // Клик по плашке закреплённого — прокрутить к сообщению
+    ['pinned-bar', 'm-pinned-bar'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', (e) => {
+        if (e.target.closest('.pinned-close')) return;
+        const mid = e.currentTarget.dataset.messageId;
+        const target = mid ? document.querySelector(`.message[data-message-id="${mid}"]`) : null;
+        if (target) {
+          target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+          target.classList.add('flash');
+          setTimeout(() => target.classList.remove('flash'), 1300);
+        }
+      });
     });
   },
 
-  async togglePinnedBar() {
+  async showPinnedBar() {
     const cid = TC.Chat.currentChatId;
     if (!cid) return;
+    try {
+      const pins = await TC.Api.get(`/messages/pinned?chat_id=${cid}`);
+      const bars = ['pinned-bar', 'm-pinned-bar']
+        .map(id => document.getElementById(id))
+        .filter(Boolean);
+      if (!pins || !pins.length) {
+        bars.forEach(b => b.classList.add('hidden'));
+        return;
+      }
+      const text = pins[0].text || pins[0].media_file_name || 'Вложение';
+      bars.forEach(b => {
+        b.dataset.messageId = pins[0].id;
+        b.classList.remove('hidden');
+      });
+      ['pinned-text', 'm-pinned-text'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = '📌 ' + text;
+      });
+    } catch {}
+  },
+
+  async togglePinnedBar() {
     const bar = document.getElementById('pinned-bar');
     if (bar && !bar.classList.contains('hidden')) {
       bar.classList.add('hidden');
       document.getElementById('m-pinned-bar')?.classList.add('hidden');
       return;
     }
-    try {
-      const pins = await TC.Api.get(`/messages/pinned?chat_id=${cid}`);
-      if (!pins || !pins.length) {
-        TC.UI.showToast('В этом чате нет закреплённых сообщений');
-        return;
-      }
-      const text = pins[0].text || pins[0].media_file_name || 'Вложение';
-      ['pinned-text', 'm-pinned-text'].forEach(id => {
-        const el = document.getElementById(id);
-        if (el) el.textContent = '📌 ' + text;
-      });
-      document.getElementById('pinned-bar')?.classList.remove('hidden');
-      document.getElementById('m-pinned-bar')?.classList.remove('hidden');
-    } catch {
-      TC.UI.showToast('Не удалось загрузить закреплённые');
+    await this.showPinnedBar();
+    const after = document.getElementById('pinned-bar');
+    if (after && after.classList.contains('hidden')) {
+      TC.UI.showToast('В этом чате нет закреплённых сообщений');
     }
   },
 

@@ -92,6 +92,13 @@ TC.WS = (function() {
         if (msg.payload.chat_id === TC.Chat.currentChatId) TC.Messages.loadMessages(TC.Chat.currentChatId);
         TC.Chat.loadChats();
         break;
+      case 'message_pinned':
+      case 'message_unpinned':
+        if (msg.payload.chat_id === TC.Chat.currentChatId) {
+          TC.Messages.loadMessages(TC.Chat.currentChatId);
+          if (TC.UI && TC.UI.showPinnedBar) TC.UI.showPinnedBar();
+        }
+        break;
       case 'user_status':
         if (TC.Chat && TC.Chat.otherUserId && msg.payload.user_id === TC.Chat.otherUserId) {
           const sub = document.getElementById('chat-subtitle');

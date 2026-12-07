@@ -10,6 +10,7 @@ from app.models.user import User
 from app.models.chat import Chat
 from app.models.chat_member import ChatMember
 from app.models.message import Message
+from app.models.message_pin import MessagePin
 from app.models.chat_invite_link import ChatInviteLink as CIL
 from app.services.chat_service import (
     get_user_chats,
@@ -313,6 +314,10 @@ async def get_chat_messages(
         users = {u.id: u for u in result.scalars().all()}
 
     read_counts = await get_read_counts(db, chat_id, messages)
+    pin_result = await db.execute(
+        select(MessagePin.message_id).where(MessagePin.chat_id == chat_id)
+    )
+    pinned_ids = {row[0] for row in pin_result.all()}
 
     out = []
     for m in messages:
@@ -345,5 +350,6 @@ async def get_chat_messages(
             created_at=m.created_at,
             reactions=[],
             read_count=read_counts.get(m.id, 0),
+            is_pinned=m.id in pinned_ids,
         ))
     return out

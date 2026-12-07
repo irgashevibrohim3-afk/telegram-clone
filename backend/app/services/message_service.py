@@ -317,12 +317,17 @@ async def pin_message(
     message_id: int,
     user_id: int,
 ) -> bool:
-    """Закрепить сообщение в чате."""
+    """Закрепить сообщение в чате. Как в Telegram: закреплённое одно —
+    новое закрепление заменяет предыдущее."""
     result = await db.execute(select(Message).where(Message.id == message_id))
     message = result.scalar_one_or_none()
     if not message or message.chat_id != chat_id:
         return False
 
+    await db.execute(
+        MessagePin.__table__.delete().where(MessagePin.chat_id == chat_id)
+    )
+    await db.flush()
     pin = MessagePin(chat_id=chat_id, message_id=message_id, pinned_by=user_id)
     db.add(pin)
     await db.commit()
