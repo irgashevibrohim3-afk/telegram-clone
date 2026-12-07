@@ -226,6 +226,17 @@ img.media-preview { cursor: zoom-in; }
 }
 
 /* === Часть 2: видеокружки и звонки === */
+.video-circle-wrap { position: relative; display: inline-block; }
+.video-sound-badge {
+  position: absolute;
+  right: 10px;
+  bottom: 10px;
+  font-size: 15px;
+  background: rgba(0,0,0,0.55);
+  border-radius: 999px;
+  padding: 2px 7px;
+  pointer-events: none;
+}
 .video-circle {
   width: 230px;
   height: 230px;
@@ -233,6 +244,7 @@ img.media-preview { cursor: zoom-in; }
   object-fit: cover;
   border-radius: 50%;
   background: #000;
+  cursor: pointer;
 }
 .circle-preview {
   position: fixed;

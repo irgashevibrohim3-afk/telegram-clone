@@ -127,7 +127,7 @@ TC.Messages = (function() {
     if (m.media_url) {
       if (m.media_type === 'photo') html += `<img class="media-preview" src="${m.media_url}" alt="" />`;
       else if (m.media_type === 'video') html += (m.duration != null)
-        ? `<video class="media-preview video-circle" src="${m.media_url}" muted loop playsinline preload="metadata"></video>`
+        ? `<span class="video-circle-wrap"><video class="media-preview video-circle" src="${m.media_url}" muted loop playsinline preload="metadata"></video><span class="video-sound-badge">🔇</span></span>`
         : `<video class="media-preview" controls src="${m.media_url}"></video>`;
       else if (m.media_type === 'voice' || m.media_type === 'audio') html += `<audio class="media-preview" controls preload="metadata" src="${m.media_url}"></audio>`;
       else if (m.media_type === 'sticker') html += `<img class="media-preview sticker-message" src="${m.media_url}" alt="" />`;
@@ -377,6 +377,15 @@ TC.Messages = (function() {
           target.classList.add('flash');
           setTimeout(() => target.classList.remove('flash'), 1300);
         }
+        return;
+      }
+      if (e.target.tagName === 'VIDEO' && e.target.classList.contains('video-circle')) {
+        // Клик по кружку: включить/выключить звук (как в Telegram)
+        const v = e.target;
+        v.muted = !v.muted;
+        if (!v.muted) v.play().catch(() => {});
+        const badge = v.parentElement ? v.parentElement.querySelector('.video-sound-badge') : null;
+        if (badge) badge.textContent = v.muted ? '🔇' : '🔊';
         return;
       }
       if (e.target.tagName === 'IMG' && e.target.classList.contains('media-preview')) {
