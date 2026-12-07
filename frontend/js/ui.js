@@ -149,38 +149,66 @@ TC.UI = {
     });
   },
   initInstall() {
-    // Уже открыто как установленное приложение — кнопки установки прячем
-    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+    const hideInstallButtons = () => {
       ['btn-install-app', 'm-btn-install'].forEach(id => {
         const b = document.getElementById(id);
         if (b) b.style.display = 'none';
       });
+    };
+    // Уже открыто как установленное приложение — кнопки установки прячем
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+      hideInstallButtons();
       return;
+    }
+    const markReady = () => {
+      ['btn-install-app', 'm-btn-install'].forEach(id => {
+        document.getElementById(id)?.classList.add('install-ready');
+      });
+    };
+    // Событие установки мог поймать ранний скрипт в <head> до нас
+    if (window.__deferredInstallPrompt) {
+      this._installPrompt = window.__deferredInstallPrompt;
+      markReady();
     }
     // Запоминаем событие установки (Android/Chrome), чтобы показать
     // настоящую кнопку «Установить»; где его нет — показываем инструкцию.
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
+      window.__deferredInstallPrompt = e;
       this._installPrompt = e;
+      markReady();
+      TC.UI.showToast('Tinsel можно установить на телефон — кнопка «Установить» в профиле и настройках', 6000);
+    });
+    window.addEventListener('appinstalled', () => {
+      hideInstallButtons();
+      TC.UI.showToast('Приложение установлено 🎉');
     });
     const onClick = async () => {
       if (this._installPrompt) {
         this._installPrompt.prompt();
         try { await this._installPrompt.userChoice; } catch {}
         this._installPrompt = null;
+        ['btn-install-app', 'm-btn-install'].forEach(id => {
+          document.getElementById(id)?.classList.remove('install-ready');
+        });
         return;
       }
       const ua = navigator.userAgent || '';
       const isIOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
       const isMac = /Macintosh/.test(ua) && !isIOS;
       const isAndroid = /Android/.test(ua);
-      this.showToast(isIOS
-        ? 'Нажмите «Поделиться» → «На экран Домой» — приложение появится на телефоне'
-        : isMac
-          ? 'В Safari откройте меню «Файл» → «Добавить в док» — Tinsel появится как приложение в Dock'
-          : isAndroid
-            ? 'Меню ⋮ в Chrome (не внутри Telegram) → «Установить приложение»'
-            : 'Откройте сайт в Chrome (не внутри Telegram) → меню ⋮ → «Установить приложение»', 6000);
+      const inApp = /Telegram|Instagram|FBAN|FBAV|MicroMessenger|VKClient/i.test(ua);
+      if (inApp) {
+        this.showToast('Вы открыли ссылку внутри приложения (Telegram) — там установка запрещена. Откройте tinsel-alpha-chat.onrender.com в браузере Chrome → меню ⋮ → «Установить приложение»', 8000);
+      } else if (isIOS) {
+        this.showToast('Нажмите «Поделиться» → «На экран Домой» — приложение появится на телефоне', 8000);
+      } else if (isMac) {
+        this.showToast('В Safari откройте меню «Файл» → «Добавить в док» — Tinsel появится как приложение в Dock', 8000);
+      } else if (isAndroid) {
+        this.showToast('Меню ⋮ в Chrome → «Установить приложение». Если пункта пока нет — попользуйтесь чатом минуту: Chrome предложит установку после активности', 8000);
+      } else {
+        this.showToast('Откройте сайт в Chrome (не внутри Telegram) → меню ⋮ → «Установить приложение»', 8000);
+      }
     };
     document.getElementById('btn-install-app')?.addEventListener('click', onClick);
     document.getElementById('m-btn-install')?.addEventListener('click', onClick);
