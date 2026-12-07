@@ -79,6 +79,13 @@
   /* Контейнер — flex-элемент строки .app-shell: без flex:1 он сжимается
      по контенту (~55% экрана) вместо полной ширины телефона */
   .mobile-container.mobile-only { display: flex !important; flex-direction: column; flex: 1; min-width: 0; }
+  /* На слабых телефонах backdrop-blur сильно грузит GPU и роняет плавность */
+  body { background-attachment: scroll; }
+  .sidebar, .chat-header, .mobile-header, .chat-footer, .mobile-footer,
+  .context-menu, .modal-content, .auth-card, .emoji-panel, .pinned-bar {
+    backdrop-filter: none !important;
+    -webkit-backdrop-filter: none !important;
+  }
   .auth-view { padding: 0; }
   .auth-card { border-radius: 0; width: 100%; height: 100%; box-shadow: none; border: none; }
   .messages-wrap { padding: 14px 12px; }

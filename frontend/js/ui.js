@@ -64,7 +64,7 @@ TC.UI = {
     // Фон области переписки: своё фото (URL из БД) или готовый градиент.
     // Значение хранится в tc_chat_bg и применяется на обоих экранах.
     const bg = TC.Storage.get('tc_chat_bg', null);
-    ['messages-wrap', 'm-messages-wrap'].forEach(id => {
+    ['messages-wrap', 'm-messages-wrap', 'call-window'].forEach(id => {
       const w = document.getElementById(id);
       if (!w) return;
       w.style.backgroundImage = '';

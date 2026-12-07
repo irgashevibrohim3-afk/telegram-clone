@@ -221,6 +221,7 @@ async def list_members(
             "last_name": m.user.last_name,
             "avatar_url": m.user.avatar_url,
             "is_online": m.user.is_online,
+            "last_read_message_id": m.last_read_message_id,
             "last_seen_at": m.user.last_seen_at.isoformat() if m.user.last_seen_at else None,
             "role": m.role,
             "is_muted": m.is_muted,

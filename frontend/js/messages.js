@@ -8,6 +8,7 @@ TC.Messages = (function() {
   let lastMarkedReadId = 0;
   let sending = false;
   let lastListSignature = '';
+  let pendingUnreadId = null;
   const messageCache = new Map();
 
   const els = {
@@ -49,6 +50,12 @@ TC.Messages = (function() {
     loading = true;
     try {
       const list = await TC.Api.get(`/messages?chat_id=${chatId}&limit=50&offset=${messagesOffset}`);
+      if (reset) {
+        const myId = TC.Storage.get('tc_user')?.id;
+        const lastRead = (TC.Chat && TC.Chat.myLastReadId) || 0;
+        const firstUnread = list.filter(m => m.sender_id !== myId && m.id > lastRead).sort((x, y) => x.id - y.id)[0];
+        pendingUnreadId = firstUnread ? firstUnread.id : null;
+      }
       const sig = JSON.stringify(list.map(m => [m.id, m.text, m.media_url, m.edited_at, m.deleted_for_all, m.read_count, m.is_pinned ? 1 : 0]));
       const alreadyRendered = reset && sig === lastListSignature && els.messages && els.messages.children.length > 0;
       if (!alreadyRendered) {
@@ -60,6 +67,7 @@ TC.Messages = (function() {
         // не перерисовывалась (тот же чат открыли заново).
         [els.messages, els.mMessages].forEach(scrollBottomOf);
       }
+      pendingUnreadId = null;
       maybeMarkRead(list);
       if (loadOutbox().length) flushOutbox();
       messagesOffset += list.length;
@@ -96,7 +104,15 @@ TC.Messages = (function() {
     containers.forEach(container => {
       if (reset) {
         container.innerHTML = '';
-        sorted.forEach(m => container.appendChild(createMessageEl(m)));
+        sorted.forEach(m => {
+          if (pendingUnreadId && m.id === pendingUnreadId) {
+            const div = document.createElement('div');
+            div.className = 'unread-divider';
+            div.textContent = 'Непрочитанные сообщения';
+            container.appendChild(div);
+          }
+          container.appendChild(createMessageEl(m));
+        });
         scrollBottomOf(container);
       } else {
         // Подгрузка более старых сообщений: вставляем сверху и сохраняем

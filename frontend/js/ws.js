@@ -5,6 +5,7 @@ TC.WS = (function() {
   let reconnectAttempts = 0;
   let heartbeatTimer = null;
   let toastTimer = null;
+  let disconnectedSince = 0;
   const queue = [];
 
   function wsUrl() {
@@ -18,6 +19,7 @@ TC.WS = (function() {
       ws = new WebSocket(wsUrl());
       ws.onopen = () => {
         reconnectAttempts = 0;
+        disconnectedSince = 0;
         if (toastTimer) {
           clearTimeout(toastTimer);
           toastTimer = null;
@@ -62,15 +64,17 @@ TC.WS = (function() {
 
   function scheduleReconnect() {
     if (reconnectTimer) clearTimeout(reconnectTimer);
+    if (!disconnectedSince) disconnectedSince = Date.now();
     reconnectAttempts++;
     const delay = Math.min(1000 * Math.pow(2, reconnectAttempts - 1), 15000);
     reconnectTimer = setTimeout(connect, delay);
-    // Тост — только если отключение затянулось дольше 8 секунд:
-    // короткие обрывы переподключаются молча, без спама на экране.
+    // Тост — только если отключение затянулось дольше 20 секунд и один раз
+    // за эпизод: короткие обрывы переподключаются молча, без спама на экране.
     if (toastTimer) clearTimeout(toastTimer);
+    const wait = Math.max(0, 20000 - (Date.now() - disconnectedSince));
     toastTimer = setTimeout(() => {
       if (!ws) TC.UI.showToast(TC.I18n.t('connection_lost'));
-    }, 8000);
+    }, wait);
   }
 
   function send(raw) {

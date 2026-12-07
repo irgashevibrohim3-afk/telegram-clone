@@ -4,6 +4,7 @@ TC.Chat = (function() {
   let currentChatType = null;
   let currentChatTitle = null;
   let otherUserId = null;
+  let myLastReadId = 0;
   let lastChats = [];
   let searchTab = 'all';
 
@@ -126,6 +127,8 @@ TC.Chat = (function() {
     try {
       const members = await TC.Api.get(`/chats/${chatId}/members`);
       const me = TC.Storage.get('tc_user');
+      const myRow = (members || []).find(mm => me && mm.user_id === me.id);
+      myLastReadId = myRow ? (myRow.last_read_message_id || 0) : 0;
       const other = (members || []).find(mm => !me || mm.user_id !== me.id);
       if (type === 'private' && other) {
         otherUserId = other.user_id;
@@ -429,6 +432,7 @@ TC.Chat = (function() {
     renderContacts,
     get currentChatId() { return currentChatId; },
     get otherUserId() { return otherUserId; },
+    get myLastReadId() { return myLastReadId; },
     get currentChatType() { return currentChatType; }
   };
 })();
