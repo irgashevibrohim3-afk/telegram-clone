@@ -71,10 +71,25 @@ TC.Messages = (function() {
     // Сначала заполняем кэш — чтобы цитата ответа нашла оригинал,
     // даже если список идёт от новых сообщений к старым.
     list.forEach(m => messageCache.set(m.id, { text: m.text || '', senderName: senderNameOf(m) }));
+    // API отдаёт страницу от новых к старым — показываем по хронологии:
+    // старые сверху, новые снизу (иначе новые сообщения «приходили сверху»).
+    const sorted = [...list].sort((a, b) =>
+      (new Date(a.created_at) - new Date(b.created_at)) || (a.id - b.id));
     containers.forEach(container => {
-      if (reset) container.innerHTML = '';
-      list.forEach(m => container.appendChild(createMessageEl(m)));
-      container.scrollTop = container.scrollHeight;
+      if (reset) {
+        container.innerHTML = '';
+        sorted.forEach(m => container.appendChild(createMessageEl(m)));
+        container.scrollTop = container.scrollHeight;
+      } else {
+        // Подгрузка более старых сообщений: вставляем сверху и сохраняем
+        // позицию прокрутки, чтобы лента не прыгала.
+        const prevHeight = container.scrollHeight;
+        const prevTop = container.scrollTop;
+        const frag = document.createDocumentFragment();
+        sorted.forEach(m => frag.appendChild(createMessageEl(m)));
+        container.insertBefore(frag, container.firstChild);
+        container.scrollTop = prevTop + (container.scrollHeight - prevHeight);
+      }
     });
   }
 
