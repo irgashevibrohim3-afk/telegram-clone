@@ -133,7 +133,7 @@ TC.Media = {
     btns.forEach(id => {
       const b = document.getElementById(id);
       if (!b) return;
-      if (!b.dataset.icon) b.dataset.icon = b.textContent;
+      if (!b._iconHtml) b._iconHtml = b.innerHTML;
       b.classList.add('recording');
     });
     TC.UI.showToast(mode === 'circle'
@@ -170,7 +170,7 @@ TC.Media = {
       const b = document.getElementById(id);
       if (b) {
         b.classList.remove('recording');
-        if (b.dataset.icon) b.textContent = b.dataset.icon;
+        if (b._iconHtml) b.innerHTML = b._iconHtml;
       }
     });
     const prev = document.getElementById('circle-preview');
