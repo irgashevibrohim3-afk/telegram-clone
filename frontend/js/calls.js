@@ -24,6 +24,11 @@ TC.Calls = {
       iceServers: [
         { urls: 'stun:stun.l.google.com:19302' },
         { urls: 'stun:stun1.l.google.com:19302' },
+        // Публичный демо-TURN (Metered): помогает при CGNAT/строгом NAT,
+        // где одного STUN мало и звонок «подключается», но медиа не идёт.
+        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
+        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
+        { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
       ],
     });
     this.pc.onicecandidate = (e) => {
@@ -31,16 +36,47 @@ TC.Calls = {
         TC.WS.sendCallSignal('call_ice', { chat_id: this.currentChatId, candidate: e.candidate });
       }
     };
+    this.pc.oniceconnectionstatechange = () => {
+      if (!this.pc) return;
+      const st = this.pc.iceConnectionState;
+      const el = document.getElementById('call-status');
+      if (el) {
+        if (st === 'checking') el.textContent = 'Подключение…';
+        else if (st === 'disconnected') el.textContent = 'Связь потеряна, ждём…';
+        else if (st === 'failed') {
+          el.textContent = 'Не удалось соединиться (сеть)';
+          TC.UI.showToast('Не удалось соединиться: попробуйте Wi-Fi у обоих');
+        }
+      }
+      if (st === 'connected' || st === 'completed') {
+        if (this._iceFailTimer) {
+          clearTimeout(this._iceFailTimer);
+          this._iceFailTimer = null;
+        }
+        this._startTimer();
+      } else if (st === 'failed' && !this._iceFailTimer) {
+        this._iceFailTimer = setTimeout(() => {
+          if (this.pc && this.pc.iceConnectionState === 'failed') this.hangup(false);
+        }, 6000);
+      }
+    };
     this.pc.ontrack = (e) => {
       this.remoteStream = e.streams[0];
+      const hasVideo = this.remoteStream.getVideoTracks().length > 0;
+      // Звук — всегда через отдельный <audio>: при голосовом звонке
+      // видеоэлемент скрыт, и Safari может не играть звук из скрытого видео
+      // (чёрный экран + тишина). Картинка — только при видеозвонке.
+      const audioEl = document.getElementById('call-remote-audio');
+      if (audioEl) audioEl.srcObject = this.remoteStream;
       const v = document.getElementById('call-remote-video');
-      if (v) {
-        v.srcObject = this.remoteStream;
-        v.classList.remove('hidden');
-      }
       const av = document.getElementById('call-avatar-big');
-      if (av) av.classList.add('hidden');
-      this._startTimer();
+      if (v) {
+        v.muted = true;
+        v.srcObject = this.remoteStream;
+        const showVideo = this.callType === 'video' && hasVideo;
+        v.classList.toggle('hidden', !showVideo);
+        if (av) av.classList.toggle('hidden', showVideo);
+      }
     };
   },
 
@@ -78,6 +114,7 @@ TC.Calls = {
   },
 
   _startTimer() {
+    if (this._timerInt) return; // таймер уже идёт — старт не сбрасываем
     this._stopTimer();
     this._startedAt = Date.now();
     this._timerInt = setInterval(() => {
@@ -221,6 +258,10 @@ TC.Calls = {
       TC.WS.sendCallSignal('call_hangup', { chat_id: this.currentChatId });
     }
     this._stopTimer();
+    if (this._iceFailTimer) {
+      clearTimeout(this._iceFailTimer);
+      this._iceFailTimer = null;
+    }
     if (this.localStream) {
       this.localStream.getTracks().forEach(t => t.stop());
       this.localStream = null;
@@ -238,6 +279,8 @@ TC.Calls = {
     if (inc) inc.classList.add('hidden');
     const rv = document.getElementById('call-remote-video');
     if (rv) rv.srcObject = null;
+    const ra = document.getElementById('call-remote-audio');
+    if (ra) ra.srcObject = null;
     const lv = document.getElementById('call-local-video');
     if (lv) lv.srcObject = null;
     if (remote) TC.UI.showToast('Звонок завершён');
