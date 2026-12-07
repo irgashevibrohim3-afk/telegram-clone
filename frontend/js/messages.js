@@ -37,6 +37,7 @@ TC.Messages = (function() {
       lastMarkedReadId = 0;
       lastListSignature = '';
       clearReply();
+      setSelectionMode(false);
     }
     currentChatId = chatId;
     if (reset) {
@@ -151,7 +152,7 @@ TC.Messages = (function() {
     const time = new Date(m.created_at).toLocaleTimeString(TC.I18n.current === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' });
     const status = me ? `<span class="message-status ${m.read_count > 0 ? 'read' : 'delivered'}">✓${m.read_count > 0 ? '✓' : ''}</span>` : '';
 
-    let html = '';
+    let html = '<span class="select-check">✓</span>';
     if (m.reply_to_message_id) {
       const orig = messageCache.get(m.reply_to_message_id);
       const who = orig ? orig.senderName : senderName;
@@ -401,6 +402,115 @@ TC.Messages = (function() {
     }
   }
 
+  // === Множественный выбор сообщений ===
+  const selectedIds = new Set();
+  let selectionMode = false;
+
+  function updateSelectionUI() {
+    document.querySelectorAll('.selection-count').forEach(el => {
+      el.textContent = `Выбрано: ${selectedIds.size}`;
+    });
+    const allOwn = selectedIds.size > 0 && [...selectedIds].every(id => {
+      const el = document.querySelector(`.message[data-message-id="${id}"]`);
+      return el && el.classList.contains('me');
+    });
+    document.querySelectorAll('[data-sel-action="delete-all"]').forEach(b => {
+      b.style.display = (selectionMode && selectedIds.size > 0 && allOwn) ? '' : 'none';
+    });
+    document.querySelectorAll('[data-sel-action="pin"]').forEach(b => {
+      b.style.display = (selectionMode && selectedIds.size === 1) ? '' : 'none';
+    });
+  }
+
+  function setSelectionMode(on) {
+    selectionMode = on;
+    document.body.classList.toggle('selection-mode', on);
+    ['selection-bar', 'm-selection-bar'].forEach(id => {
+      document.getElementById(id)?.classList.toggle('hidden', !on);
+    });
+    if (!on) {
+      selectedIds.clear();
+      document.querySelectorAll('.message.selected').forEach(el => el.classList.remove('selected'));
+    }
+    updateSelectionUI();
+  }
+
+  function toggleSelect(id) {
+    const numId = Number(id);
+    if (selectedIds.has(numId)) selectedIds.delete(numId);
+    else selectedIds.add(numId);
+    document.querySelectorAll(`.message[data-message-id="${numId}"]`).forEach(el => {
+      el.classList.toggle('selected', selectedIds.has(numId));
+    });
+    updateSelectionUI();
+    if (selectionMode && !selectedIds.size) setSelectionMode(false);
+  }
+
+  function startSelection(id) {
+    if (!selectionMode) setSelectionMode(true);
+    if (id != null && !selectedIds.has(Number(id))) toggleSelect(id);
+  }
+
+  async function deleteSelected(forAll) {
+    const ids = [...selectedIds].sort((a, b) => a - b);
+    if (!ids.length) return;
+    if (!confirm(forAll ? 'Удалить выбранные сообщения для всех?' : 'Удалить выбранные сообщения у себя?')) return;
+    setSelectionMode(false);
+    for (const id of ids) {
+      try { await TC.Api.del(`/messages/${id}?for_all=${forAll}`); } catch {}
+    }
+    if (forAll) {
+      for (const id of ids) refreshMessageElement(id);
+    } else {
+      ids.forEach(id => document.querySelectorAll(`.message[data-message-id="${id}"]`).forEach(el => el.remove()));
+    }
+    TC.UI.showToast(`Удалено: ${ids.length}`);
+  }
+
+  async function forwardSelected() {
+    const ids = [...selectedIds].sort((a, b) => a - b);
+    if (!ids.length) return;
+    const target = prompt('Кому переслать? Введите @username:');
+    if (!target || !target.trim()) return;
+    const name = target.trim().replace(/^@+/, '');
+    try {
+      const users = await TC.Api.get(`/users/search?q=${encodeURIComponent(name)}`);
+      const user = (users || []).find(u => (u.username || '').replace(/^@+/, '').toLowerCase() === name.toLowerCase())
+        || (users && users[0]);
+      if (!user) { TC.UI.showToast('Пользователь не найден'); return; }
+      const chat = await TC.Api.post('/chats', { type: 'private', participant_ids: [user.id] });
+      for (const id of ids) {
+        const el = document.querySelector(`.message[data-message-id="${id}"]`);
+        const cached = messageCache.get(id) || messageCache.get(Number(id));
+        const payload = { chat_id: chat.id, forward_from_message_id: id, forward_from_chat_id: currentChatId };
+        const img = el ? el.querySelector('img.media-preview') : null;
+        const vid = el ? el.querySelector('video.media-preview') : null;
+        const aud = el ? el.querySelector('audio.media-preview') : null;
+        if (img) { payload.media_type = 'photo'; payload.media_url = img.getAttribute('src'); payload.text = ''; }
+        else if (vid) { payload.media_type = 'video'; payload.media_url = vid.getAttribute('src'); payload.text = ''; }
+        else if (aud) { payload.media_type = 'voice'; payload.media_url = aud.getAttribute('src'); payload.text = ''; }
+        else payload.text = cached ? cached.text : '';
+        await TC.Api.post('/messages', payload);
+      }
+      TC.UI.showToast(`Переслано: ${ids.length}`);
+      setSelectionMode(false);
+    } catch (err) {
+      TC.UI.showToast(err.message || 'Не удалось переслать');
+    }
+  }
+
+  function copySelected() {
+    const ids = [...selectedIds].sort((a, b) => a - b);
+    const texts = ids.map(id => {
+      const c = messageCache.get(id) || messageCache.get(Number(id));
+      return c ? c.text : '';
+    }).filter(Boolean);
+    if (!texts.length) { TC.UI.showToast('Нет текста для копирования'); return; }
+    navigator.clipboard.writeText(texts.join('\n'))
+      .then(() => { TC.UI.showToast('Скопировано: ' + texts.length); setSelectionMode(false); })
+      .catch(() => TC.UI.showToast('Не удалось скопировать'));
+  }
+
   async function forward(id) {
     const el = document.querySelector(`.message[data-message-id="${id}"]`);
     const cached = messageCache.get(id) || messageCache.get(Number(id));
@@ -595,15 +705,37 @@ TC.Messages = (function() {
   document.getElementById('btn-emoji')?.addEventListener('click', () => toggleEmojiPanel(false));
   document.getElementById('m-btn-emoji')?.addEventListener('click', () => toggleEmojiPanel(true));
   document.getElementById('btn-reply-cancel')?.addEventListener('click', clearReply);
+  document.querySelectorAll('[data-sel-action]').forEach(btn => {
+    btn.addEventListener('click', async () => {
+      const op = btn.dataset.selAction;
+      if (op === 'cancel') setSelectionMode(false);
+      else if (op === 'forward') await forwardSelected();
+      else if (op === 'copy') copySelected();
+      else if (op === 'pin') {
+        const only = [...selectedIds][0];
+        if (only != null) {
+          await pin(only);
+          setSelectionMode(false);
+        }
+      } else if (op === 'delete') await deleteSelected(false);
+      else if (op === 'delete-all') await deleteSelected(true);
+    });
+  });
   document.getElementById('m-btn-reply-cancel')?.addEventListener('click', clearReply);
   document.addEventListener('keydown', (e) => {
     if (e.key !== 'Escape') return;
     document.getElementById('lightbox')?.classList.add('hidden');
     clearReply();
+    setSelectionMode(false);
   });
   [els.messages, els.mMessages].forEach(container => {
     if (!container) return;
     container.addEventListener('click', (e) => {
+      if (selectionMode) {
+        const msgEl = e.target.closest ? e.target.closest('.message') : null;
+        if (msgEl) toggleSelect(msgEl.dataset.messageId);
+        return;
+      }
       const prev = e.target.closest ? e.target.closest('.reply-preview') : null;
       if (prev) {
         const target = document.querySelector(`.message[data-message-id="${prev.dataset.replyId}"]`);
@@ -673,6 +805,7 @@ TC.Messages = (function() {
     receiveLiveMessage,
     copy,
     replyTo,
+    startSelection,
     scrollToBottom,
     messagesOffset: { get() { return messagesOffset; }, set(v) { messagesOffset = v; } },
     hasMore: { get() { return hasMore; } },

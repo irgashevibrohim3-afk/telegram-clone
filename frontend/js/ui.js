@@ -278,6 +278,7 @@ TC.UI = {
     if (!id) return;
     switch (action) {
       case 'reply': TC.Messages.replyTo(id); break;
+      case 'select': TC.Messages.startSelection(id); break;
       case 'edit': TC.Messages.editMessage(id); break;
       case 'delete': TC.Messages.deleteMessage(id, false); break;
       case 'delete_for_all': TC.Messages.deleteMessage(id, true); break;
