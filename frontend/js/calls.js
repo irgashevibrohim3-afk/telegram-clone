@@ -19,6 +19,54 @@ TC.Calls = {
     return !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
   },
 
+  _ensureAudio() {
+    if (!this._actx) {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) return null;
+      this._actx = new Ctx();
+    }
+    if (this._actx.state === 'suspended') this._actx.resume().catch(() => {});
+    return this._actx;
+  },
+
+  _beep(freq, dur, delay, vol) {
+    const ctx = this._ensureAudio();
+    if (!ctx) return;
+    const t = ctx.currentTime + (delay || 0);
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'sine';
+    osc.frequency.value = freq;
+    gain.gain.setValueAtTime(vol || 0.08, t);
+    gain.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(t);
+    osc.stop(t + dur + 0.02);
+  },
+
+  _startRinging(kind) {
+    // Гудки: входящий — звонок (два тона), исходящий — длинные гудки 425 Гц
+    this._stopRinging();
+    const ringOnce = () => {
+      if (kind === 'incoming') {
+        this._beep(440, 0.45, 0);
+        this._beep(480, 0.45, 0);
+      } else {
+        this._beep(425, 1.0, 0);
+      }
+    };
+    ringOnce();
+    this._ringInt = setInterval(ringOnce, kind === 'incoming' ? 2000 : 3000);
+  },
+
+  _stopRinging() {
+    if (this._ringInt) {
+      clearInterval(this._ringInt);
+      this._ringInt = null;
+    }
+  },
+
   _ensurePC() {
     this.pc = new RTCPeerConnection({
       iceServers: [
@@ -49,6 +97,7 @@ TC.Calls = {
         }
       }
       if (st === 'connected' || st === 'completed') {
+        this._stopRinging();
         if (this._iceFailTimer) {
           clearTimeout(this._iceFailTimer);
           this._iceFailTimer = null;
@@ -160,6 +209,7 @@ TC.Calls = {
       call_type: type,
       sdp: this._localDesc(this.pc.localDescription),
     });
+    this._startRinging('outgoing');
     // Никто не ответил за 30 секунд — завершаем сами
     this._ringTimer = setTimeout(() => {
       if (this.pc && !this.remoteStream) {
@@ -182,6 +232,7 @@ TC.Calls = {
     if (nameEl) nameEl.textContent = payload.from_name || 'Собеседник';
     const modal = document.getElementById('incoming-call');
     if (modal) modal.classList.remove('hidden');
+    this._startRinging('incoming');
     if (navigator.vibrate) {
       try { navigator.vibrate([200, 100, 200]); } catch {}
     }
@@ -190,6 +241,7 @@ TC.Calls = {
   async answerCall() {
     const offer = this.incomingOffer;
     if (!offer) return;
+    this._stopRinging();
     const modal = document.getElementById('incoming-call');
     if (modal) modal.classList.add('hidden');
     this.incomingOffer = null;
@@ -224,6 +276,7 @@ TC.Calls = {
   },
 
   declineCall() {
+    this._stopRinging();
     const modal = document.getElementById('incoming-call');
     if (modal) modal.classList.add('hidden');
     if (this.currentChatId) {
@@ -234,6 +287,7 @@ TC.Calls = {
   },
 
   async onAnswer(payload) {
+    this._stopRinging();
     if (this._ringTimer) {
       clearTimeout(this._ringTimer);
       this._ringTimer = null;
@@ -250,6 +304,7 @@ TC.Calls = {
   },
 
   hangup(remote = false) {
+    this._stopRinging();
     if (this._ringTimer) {
       clearTimeout(this._ringTimer);
       this._ringTimer = null;
