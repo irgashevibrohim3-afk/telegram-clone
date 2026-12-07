@@ -170,10 +170,16 @@ TC.UI = {
         return;
       }
       const ua = navigator.userAgent || '';
-      const isIOS = /iphone|ipad|ipod/i.test(ua);
+      const isIOS = /iphone|ipad|ipod/i.test(ua) || (/Macintosh/.test(ua) && (navigator.maxTouchPoints || 0) > 1);
+      const isMac = /Macintosh/.test(ua) && !isIOS;
+      const isAndroid = /Android/.test(ua);
       this.showToast(isIOS
         ? 'Нажмите «Поделиться» → «На экран Домой» — приложение появится на телефоне'
-        : 'Откройте сайт в Chrome (не внутри Telegram) → меню ⋮ → «Установить приложение»', 6000);
+        : isMac
+          ? 'В Safari откройте меню «Файл» → «Добавить в док» — Tinsel появится как приложение в Dock'
+          : isAndroid
+            ? 'Меню ⋮ в Chrome (не внутри Telegram) → «Установить приложение»'
+            : 'Откройте сайт в Chrome (не внутри Telegram) → меню ⋮ → «Установить приложение»', 6000);
     };
     document.getElementById('btn-install-app')?.addEventListener('click', onClick);
     document.getElementById('m-btn-install')?.addEventListener('click', onClick);
