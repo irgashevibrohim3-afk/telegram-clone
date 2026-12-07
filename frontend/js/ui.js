@@ -432,7 +432,8 @@ TC.UI = {
     ['pinned-bar', 'm-pinned-bar'].forEach(id => {
       document.getElementById(id)?.addEventListener('click', (e) => {
         if (e.target.closest('.pinned-close')) return;
-        const mid = e.currentTarget.dataset.messageId;
+        const clickedItem = e.target.closest('.pinned-item');
+        const mid = clickedItem ? clickedItem.dataset.messageId : e.currentTarget.dataset.messageId;
         const target = mid ? document.querySelector(`.message[data-message-id="${mid}"]`) : null;
         if (target) {
           target.scrollIntoView({ behavior: 'smooth', block: 'center' });
@@ -455,14 +456,17 @@ TC.UI = {
         bars.forEach(b => b.classList.add('hidden'));
         return;
       }
-      const text = pins[0].text || pins[0].media_file_name || 'Вложение';
+      const itemsHtml = pins.map(p => {
+        const t = p.text || p.media_file_name || 'Вложение';
+        return `<div class="pinned-item" data-message-id="${p.id}">📌 ${TC.UI.escapeHtml(t.slice(0, 120))}</div>`;
+      }).join('');
       bars.forEach(b => {
         b.dataset.messageId = pins[0].id;
         b.classList.remove('hidden');
       });
       ['pinned-text', 'm-pinned-text'].forEach(id => {
         const el = document.getElementById(id);
-        if (el) el.textContent = '📌 ' + text;
+        if (el) el.innerHTML = itemsHtml;
       });
     } catch {}
   },

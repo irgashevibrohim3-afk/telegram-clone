@@ -6,6 +6,7 @@ TC.Messages = (function() {
   let currentChatId = null;
   let replyTarget = null;
   let lastMarkedReadId = 0;
+  let lastListSignature = '';
   const messageCache = new Map();
 
   const els = {
@@ -33,19 +34,25 @@ TC.Messages = (function() {
     if (loading) return;
     if (chatId !== currentChatId) {
       lastMarkedReadId = 0;
+      lastListSignature = '';
       clearReply();
     }
     currentChatId = chatId;
     if (reset) {
       messagesOffset = 0;
       hasMore = true;
-      document.getElementById('messages')?.replaceChildren();
-      document.getElementById('m-messages')?.replaceChildren();
+      // Контейнеры НЕ очищаем заранее: раньше экран на секунду чернел/пустел,
+      // пока шёл запрос. Очистка происходит при рендере свежих данных.
     }
     loading = true;
     try {
       const list = await TC.Api.get(`/messages?chat_id=${chatId}&limit=50&offset=${messagesOffset}`);
-      renderMessages(list, reset);
+      const sig = JSON.stringify(list.map(m => [m.id, m.text, m.media_url, m.edited_at, m.deleted_for_all, m.read_count, m.is_pinned ? 1 : 0]));
+      const alreadyRendered = reset && sig === lastListSignature && els.messages && els.messages.children.length > 0;
+      if (!alreadyRendered) {
+        renderMessages(list, reset);
+        if (reset) lastListSignature = sig;
+      }
       maybeMarkRead(list);
       if (loadOutbox().length) flushOutbox();
       messagesOffset += list.length;
@@ -153,6 +160,58 @@ TC.Messages = (function() {
     return out;
   }
 
+  // Точечное добавление/обновление одного сообщения — без перерисовки
+  // всей ленты (раньше экран мигал тёмным при каждом сообщении).
+  function appendMessage(m) {
+    if (!m || m.chat_id !== currentChatId) return false;
+    if (document.querySelector(`.message[data-message-id="${m.id}"]`)) return false;
+    messageCache.set(m.id, { text: m.text || '', senderName: senderNameOf(m) });
+    [els.messages, els.mMessages].forEach(container => {
+      if (!container) return;
+      container.appendChild(createMessageEl(m));
+      container.scrollTop = container.scrollHeight;
+    });
+    lastListSignature = '';
+    return true;
+  }
+
+  async function refreshMessageElement(id) {
+    let fresh = null;
+    try { fresh = await TC.Api.get(`/messages/${id}`); } catch {}
+    document.querySelectorAll(`.message[data-message-id="${id}"]`).forEach(old => {
+      if (!fresh) {
+        old.remove();
+        return;
+      }
+      messageCache.set(fresh.id, { text: fresh.text || '', senderName: senderNameOf(fresh) });
+      old.replaceWith(createMessageEl(fresh));
+    });
+    if (fresh && !document.querySelector(`.message[data-message-id="${id}"]`)) appendMessage(fresh);
+    lastListSignature = '';
+  }
+
+  async function refreshReadStates() {
+    if (!currentChatId) return;
+    try {
+      const list = await TC.Api.get(`/messages?chat_id=${currentChatId}&limit=50&offset=0`);
+      list.forEach(m => {
+        document.querySelectorAll(`.message[data-message-id="${m.id}"] .message-status`).forEach(st => {
+          st.className = `message-status ${m.read_count > 0 ? 'read' : 'delivered'}`;
+          st.textContent = m.read_count > 0 ? '✓✓' : '✓';
+        });
+      });
+    } catch {}
+  }
+
+  async function receiveLiveMessage(payload) {
+    try {
+      const m = await TC.Api.get(`/messages/${payload.message_id}`);
+      if (appendMessage(m)) maybeMarkRead([m]);
+    } catch {
+      loadMessages(currentChatId);
+    }
+  }
+
   // === Офлайн-очередь сообщений: нет сети — положим и отправим позже ===
   const OUTBOX_KEY = 'tc_outbox';
   let flushingOutbox = false;
@@ -181,16 +240,16 @@ TC.Messages = (function() {
       while (q.length) {
         const item = q[0];
         try {
-          await TC.Api.post('/messages', {
+          const created = await TC.Api.post('/messages', {
             chat_id: item.chat_id,
             text: item.text,
             ...(item.reply_to_message_id ? { reply_to_message_id: item.reply_to_message_id } : {}),
           });
+          appendMessage(created);
         } catch { break; }
         q = q.slice(1);
         saveOutbox(q);
       }
-      if (!q.length && currentChatId) loadMessages(currentChatId);
     } finally {
       flushingOutbox = false;
     }
@@ -207,12 +266,12 @@ TC.Messages = (function() {
     if (rid) payload.reply_to_message_id = rid;
     if (media) Object.assign(payload, media);
     try {
-      await TC.Api.post('/messages', payload);
+      const created = await TC.Api.post('/messages', payload);
       if (els.input) els.input.value = '';
       if (els.mInput) els.mInput.value = '';
       TC.Drafts.clear(currentChatId);
       clearReply();
-      loadMessages(currentChatId);
+      if (!appendMessage(created)) loadMessages(currentChatId);
       TC.WS.sendMessage(currentChatId, text, rid);
     } catch (err) {
       const isNetworkError = err && (err.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(err.message || ''));
@@ -248,7 +307,7 @@ TC.Messages = (function() {
     if (newText === null || newText === oldText) return;
     try {
       await TC.Api.patch(`/messages/${id}`, { text: newText });
-      loadMessages(currentChatId);
+      refreshMessageElement(id);
     } catch (err) {
       alert(err.message || TC.I18n.t('error_unknown'));
     }
@@ -258,7 +317,11 @@ TC.Messages = (function() {
     if (!confirm(forAll ? TC.I18n.t('delete_confirm_all') : TC.I18n.t('delete_confirm'))) return;
     try {
       await TC.Api.del(`/messages/${id}?for_all=${forAll}`);
-      loadMessages(currentChatId);
+      if (forAll) {
+        refreshMessageElement(id);
+      } else {
+        document.querySelectorAll(`.message[data-message-id="${id}"]`).forEach(el => el.remove());
+      }
     } catch (err) {
       alert(err.message || TC.I18n.t('error_unknown'));
     }
@@ -267,7 +330,7 @@ TC.Messages = (function() {
   async function addReaction(id, emoji) {
     try {
       await TC.Api.post(`/messages/${id}/reactions`, { message_id: id, emoji });
-      loadMessages(currentChatId);
+      refreshMessageElement(id);
     } catch {}
   }
 
@@ -288,7 +351,7 @@ TC.Messages = (function() {
         await TC.Api.post(`/messages/${id}/pin`, {});
         TC.UI.showToast('Сообщение закреплено 📌');
       }
-      loadMessages(cid);
+      refreshMessageElement(id);
       if (TC.UI && TC.UI.showPinnedBar) TC.UI.showPinnedBar();
     } catch (err) {
       TC.UI.showToast(err.message || 'Не удалось закрепить');
@@ -561,6 +624,10 @@ TC.Messages = (function() {
     markRead,
     pin,
     forward,
+    appendMessage,
+    refreshMessageElement,
+    refreshReadStates,
+    receiveLiveMessage,
     copy,
     replyTo,
     scrollToBottom,

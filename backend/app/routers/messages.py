@@ -388,6 +388,28 @@ async def list_pinned_messages(
     return [_message_to_out(m, users.get(m.sender_id), is_pinned=True) for m in messages]
 
 
+@router.get("/{message_id}", response_model=MessageOut)
+async def get_message_endpoint(
+    message_id: int,
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Одно сообщение — для точечного обновления ленты без полной перерисовки."""
+    result = await db.execute(
+        select(Message)
+        .where(Message.id == message_id)
+        .options(selectinload(Message.sender))
+    )
+    message = result.scalar_one_or_none()
+    if not message:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
+    await ensure_chat_member(db, current_user, message.chat_id)
+    pin_row = await db.execute(
+        select(MessagePin.id).where(MessagePin.message_id == message_id)
+    )
+    return _message_to_out(message, message.sender, is_pinned=pin_row.scalar_one_or_none() is not None)
+
+
 @router.post("/{message_id}/pin", status_code=status.HTTP_204_NO_CONTENT)
 async def pin_message_endpoint(
     message_id: int,

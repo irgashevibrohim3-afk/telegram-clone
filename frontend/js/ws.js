@@ -66,8 +66,8 @@ TC.WS = (function() {
   function handleEvent(msg) {
     switch (msg.type) {
       case 'new_message':
-        if (msg.payload.chat_id === TC.Chat.currentChatId) {
-          TC.Messages.loadMessages(TC.Chat.currentChatId);
+        if (msg.payload.chat_id === TC.Chat.currentChatId && TC.Messages.receiveLiveMessage) {
+          TC.Messages.receiveLiveMessage(msg.payload);
         }
         TC.Notifications.playSound();
         TC.Notifications.showNotification(msg.payload.sender_name || TC.I18n.t('notification_title'), msg.payload.text || TC.I18n.t('notification_body'));
@@ -83,13 +83,17 @@ TC.WS = (function() {
       case 'message_edited':
       case 'message_deleted':
       case 'reaction_updated':
-        if (msg.payload.chat_id === TC.Chat.currentChatId) TC.Messages.loadMessages(TC.Chat.currentChatId);
+        if (msg.payload.chat_id === TC.Chat.currentChatId && TC.Messages.refreshMessageElement) {
+          TC.Messages.refreshMessageElement(msg.payload.message_id);
+        }
         break;
       case 'user_typing':
         TC.UI.showTyping(msg.payload.user_id, msg.payload.chat_id);
         break;
       case 'message_read':
-        if (msg.payload.chat_id === TC.Chat.currentChatId) TC.Messages.loadMessages(TC.Chat.currentChatId);
+        if (msg.payload.chat_id === TC.Chat.currentChatId && TC.Messages.refreshReadStates) {
+          TC.Messages.refreshReadStates();
+        }
         TC.Chat.loadChats();
         break;
       case 'message_pinned':

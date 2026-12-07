@@ -60,7 +60,7 @@ TC.Media = {
       const mediaType = file.type.startsWith('image') ? 'photo' :
                         file.type.startsWith('video') ? 'video' :
                         file.type.startsWith('audio') ? 'voice' : 'file';
-      await TC.Api.post('/messages', {
+      const created = await TC.Api.post('/messages', {
         chat_id: chatId,
         text: '',
         media_type: mediaType,
@@ -71,7 +71,7 @@ TC.Media = {
         ...extra,
       });
       TC.Drafts.clear(chatId);
-      TC.Messages.loadMessages(chatId);
+      if (!TC.Messages.appendMessage(created)) TC.Messages.loadMessages(chatId);
     } catch (err) {
       alert(err.message || TC.I18n.t('error_unknown'));
     }
