@@ -1,5 +1,7 @@
 .app-shell {
   display: flex;
+  width: 100%;
+  overflow: hidden;
   height: 100vh;
   height: 100dvh;
   max-height: 100vh;
@@ -8,6 +10,7 @@
 
 .sidebar {
   width: 340px;
+  flex-shrink: 0;
   background: var(--tg-sidebar);
   backdrop-filter: blur(18px) saturate(1.4);
   -webkit-backdrop-filter: blur(18px) saturate(1.4);
@@ -376,6 +379,11 @@
 
 .desktop-only { display: block; }
 .mobile-only { display: none !important; }
+/* Узкий десктоп (небольшое окно ПК, половина экрана): сайдбар уже,
+   иначе чат сжимается и часть его уезжает за край */
+@media (min-width: 901px) and (max-width: 1150px) {
+  .sidebar { width: 300px; }
+}
 /* .desktop-only задаёт display:block и перекрывал бы flex у панелей —
    возвращаем flex именно им (иначе список чатов не растягивается) */
 .sidebar.desktop-only { display: flex; }

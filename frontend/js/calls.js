@@ -2,8 +2,9 @@ window.TC = window.TC || {};
 
 // Голосовые и видеозвонки (WebRTC). Сигналинг (offer/answer/ICE/hangup)
 // идёт через наш WebSocket: сервер пересылает пакеты собеседнику в чате.
-// STUN бесплатный от Google — для звонка двоих друзей обычно хватает;
-// за NAT симметричный может понадобиться TURN (это уже платно, не сейчас).
+// STUN — Google/Nextcloud; TURN — публичный демо-Metered (классический
+// openrelayproject + staticauth с HMAC, см. _iceServers): нужен при
+// CGNAT/строгом NAT у мобильных операторов, где одного STUN мало.
 TC.Calls = {
   pc: null,
   localStream: null,
@@ -14,6 +15,10 @@ TC.Calls = {
   _timerInt: null,
   _ringTimer: null,
   _startedAt: 0,
+  _pendingIce: [],
+  _isCaller: false,
+  _restartAttempts: 0,
+  _restarting: false,
 
   _supported() {
     return !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -67,17 +72,47 @@ TC.Calls = {
     }
   },
 
-  _ensurePC() {
+  async _iceServers() {
+    const servers = [
+      { urls: 'stun:stun.l.google.com:19302' },
+      { urls: 'stun:stun1.l.google.com:19302' },
+      { urls: 'stun:stun.nextcloud.com:443' },
+    ];
+    // Классический демо-TURN Metered (логин/пароль — именно openrelayproject;
+    // раньше тут ошибочно стояло имя хоста, и TURN всегда отклонял вход).
+    const classic = { username: 'openrelayproject', credential: 'openrelayproject' };
+    servers.push({ urls: 'turn:openrelay.metered.ca:80', ...classic });
+    servers.push({ urls: 'turn:openrelay.metered.ca:3478', ...classic });
+    servers.push({ urls: 'turns:openrelay.metered.ca:443?transport=tcp', ...classic });
+    // Живой вариант Metered — staticauth с HMAC-доступом (секрет публичный,
+    // так устроен их демо-доступ): username = "<unix-время+сутки>:tinsel",
+    // credential = base64(HMAC-SHA1(secret, username)). Без WebCrypto
+    // (не-secure контекст) этот блок пропускается.
+    try {
+      if (window.crypto && crypto.subtle) {
+        const exp = Math.floor(Date.now() / 1000) + 24 * 3600;
+        const username = exp + ':tinsel';
+        const key = await crypto.subtle.importKey(
+          'raw', new TextEncoder().encode('openrelayprojectsecret'),
+          { name: 'HMAC', hash: 'SHA-1' }, false, ['sign']
+        );
+        const sig = await crypto.subtle.sign('HMAC', key, new TextEncoder().encode(username));
+        let bin = '';
+        new Uint8Array(sig).forEach((b) => { bin += String.fromCharCode(b); });
+        const sa = { username, credential: btoa(bin) };
+        servers.push({ urls: 'turn:staticauth.openrelay.metered.ca:80', ...sa });
+        servers.push({ urls: 'turn:staticauth.openrelay.metered.ca:3478', ...sa });
+        servers.push({ urls: 'turn:staticauth.openrelay.metered.ca:443?transport=tcp', ...sa });
+        servers.push({ urls: 'turns:staticauth.openrelay.metered.ca:443?transport=tcp', ...sa });
+      }
+    } catch {}
+    return servers;
+  },
+
+  async _ensurePC() {
     this.pc = new RTCPeerConnection({
-      iceServers: [
-        { urls: 'stun:stun.l.google.com:19302' },
-        { urls: 'stun:stun1.l.google.com:19302' },
-        // Публичный демо-TURN (Metered): помогает при CGNAT/строгом NAT,
-        // где одного STUN мало и звонок «подключается», но медиа не идёт.
-        { urls: 'turn:openrelay.metered.ca:80', username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
-        { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
-        { urls: 'turns:openrelay.metered.ca:443?transport=tcp', username: 'openrelay.metered.ca', credential: 'openrelay.metered.ca' },
-      ],
+      iceServers: await this._iceServers(),
+      iceTransportPolicy: 'all',
     });
     this.pc.onicecandidate = (e) => {
       if (e.candidate) {
@@ -93,35 +128,49 @@ TC.Calls = {
         else if (st === 'disconnected') el.textContent = 'Связь потеряна, ждём…';
         else if (st === 'failed') {
           el.textContent = 'Не удалось соединиться (сеть)';
-          TC.UI.showToast('Не удалось соединиться: попробуйте Wi-Fi у обоих');
+          TC.UI.showToast('Не удалось соединиться: пробуем переподключиться');
         }
       }
       if (st === 'connected' || st === 'completed') {
         this._stopRinging();
+        this._restartAttempts = 0;
         if (this._iceFailTimer) {
           clearTimeout(this._iceFailTimer);
           this._iceFailTimer = null;
         }
         this._startTimer();
-      } else if (st === 'failed' && !this._iceFailTimer) {
-        this._iceFailTimer = setTimeout(() => {
-          if (this.pc && this.pc.iceConnectionState === 'failed') this.hangup(false);
-        }, 6000);
+      } else if (st === 'disconnected') {
+        this._scheduleIceCheck(4000);
+      } else if (st === 'failed') {
+        this._scheduleIceCheck(1500);
       }
     };
     this.pc.ontrack = (e) => {
-      this.remoteStream = e.streams[0];
-      const hasVideo = this.remoteStream.getVideoTracks().length > 0;
+      this.remoteStream = e.streams[0] || this.remoteStream;
+      if (!this.remoteStream) return;
+      // Видео пришло, если живой видеотрек есть в стриме или у получателей
+      let hasVideo = this.remoteStream.getVideoTracks().some((t) => t.readyState === 'live');
+      try {
+        hasVideo = hasVideo || this.pc.getReceivers().some(
+          (r) => r.track && r.track.kind === 'video' && r.track.readyState === 'live'
+        );
+      } catch {}
       // Звук — всегда через отдельный <audio>: при голосовом звонке
       // видеоэлемент скрыт, и Safari может не играть звук из скрытого видео
       // (чёрный экран + тишина). Картинка — только при видеозвонке.
+      // Явно жмём play(): у мобильных Chrome/Safari автоплей по srcObject
+      // без жеста пользователя проходит не всегда — отсюда «звонит, а звука нет».
       const audioEl = document.getElementById('call-remote-audio');
-      if (audioEl) audioEl.srcObject = this.remoteStream;
+      if (audioEl) {
+        audioEl.srcObject = this.remoteStream;
+        audioEl.play().catch(() => {});
+      }
       const v = document.getElementById('call-remote-video');
       const av = document.getElementById('call-avatar-big');
       if (v) {
         v.muted = true;
         v.srcObject = this.remoteStream;
+        v.play().catch(() => {});
         const showVideo = this.callType === 'video' && hasVideo;
         v.classList.toggle('hidden', !showVideo);
         if (av) av.classList.toggle('hidden', showVideo);
@@ -129,11 +178,96 @@ TC.Calls = {
     };
   },
 
-  _getLocal(type) {
-    const constraints = type === 'video'
-      ? { audio: true, video: { facingMode: 'user' } }
-      : { audio: true };
-    return navigator.mediaDevices.getUserMedia(constraints);
+  _flushIce() {
+    if (!this.pc || !this.pc.remoteDescription) return;
+    const queued = this._pendingIce;
+    this._pendingIce = [];
+    queued.forEach((c) => { try { this.pc.addIceCandidate(c).catch(() => {}); } catch {} });
+  },
+
+  _scheduleIceCheck(ms) {
+    if (this._iceFailTimer) return;
+    this._iceFailTimer = setTimeout(async () => {
+      this._iceFailTimer = null;
+      if (!this.pc) return;
+      const st = this.pc.iceConnectionState;
+      if (st === 'connected' || st === 'completed') return;
+      if (st === 'checking') { this._scheduleIceCheck(5000); return; }
+      // disconnected | failed: звонящий пробует ICE-restart с новым offer,
+      // отвечающий ждёт (вдруг звонящий перезапустится), потом сдаёмся сами.
+      if (this._isCaller && this._restartAttempts < 2) {
+        await this._restartIce();
+        this._scheduleIceCheck(6000);
+      } else if (!this._isCaller && this._restartAttempts < 3) {
+        this._restartAttempts++;
+        this._scheduleIceCheck(5000);
+      } else {
+        this.hangup(false);
+      }
+    }, ms);
+  },
+
+  async _restartIce() {
+    if (!this.pc || !this._isCaller || this._restarting) return false;
+    this._restarting = true;
+    this._restartAttempts++;
+    try {
+      const el = document.getElementById('call-status');
+      if (el) el.textContent = 'Переподключение…';
+      this.pc.restartIce();
+      const offer = await this.pc.createOffer({ iceRestart: true });
+      await this.pc.setLocalDescription(offer);
+      TC.WS.sendCallSignal('call_offer', {
+        chat_id: this.currentChatId,
+        call_type: this.callType,
+        sdp: this._localDesc(this.pc.localDescription),
+      });
+      return true;
+    } catch {
+      return false;
+    } finally {
+      this._restarting = false;
+    }
+  },
+
+  _applyBitrates() {
+    if (!this.pc) return;
+    this.pc.getSenders().forEach((s) => {
+      if (!s.track) return;
+      try {
+        const p = s.getParameters();
+        if (!p.encodings || !p.encodings.length) p.encodings = [{}];
+        p.encodings[0].maxBitrate = s.track.kind === 'video' ? 1200000 : 64000;
+        if (s.track.kind === 'video') p.encodings[0].maxFramerate = 24;
+        s.setParameters(p).catch(() => {});
+      } catch {}
+    });
+  },
+
+  async _getLocal(type) {
+    const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
+    if (type !== 'video') {
+      return navigator.mediaDevices.getUserMedia({ audio });
+    }
+    const tries = [
+      { audio, video: { facingMode: 'user', width: { ideal: 1280 }, height: { ideal: 720 }, frameRate: { ideal: 24, max: 30 } } },
+      { audio, video: true },
+      { audio },
+    ];
+    let lastErr = null;
+    for (const c of tries) {
+      try {
+        const stream = await navigator.mediaDevices.getUserMedia(c);
+        if (stream.getVideoTracks().length === 0) {
+          TC.UI.showToast('Камера недоступна — звонок только со звуком');
+        }
+        return stream;
+      } catch (e) {
+        lastErr = e;
+        if (e && e.name === 'NotAllowedError') break;
+      }
+    }
+    throw lastErr;
   },
 
   _localDesc(desc) {
@@ -153,7 +287,7 @@ TC.Calls = {
     }
     if (avatar) {
       avatar.classList.toggle('hidden', type === 'video');
-      avatar.textContent = '👤';
+      if (!avatar.querySelector('svg')) avatar.textContent = '👤';
     }
     if (local) {
       local.classList.toggle('hidden', type !== 'video');
@@ -192,6 +326,9 @@ TC.Calls = {
     if (!chatId || this.pc) return;
     this.currentChatId = chatId;
     this.callType = type;
+    this._isCaller = true;
+    this._pendingIce = [];
+    this._restartAttempts = 0;
     try {
       this.localStream = await this._getLocal(type);
     } catch {
@@ -199,8 +336,9 @@ TC.Calls = {
       this.currentChatId = null;
       return;
     }
-    this._ensurePC();
+    await this._ensurePC();
     this.localStream.getTracks().forEach(t => this.pc.addTrack(t, this.localStream));
+    this._applyBitrates();
     this._showCallWindow(type, TC.Chat.currentChatTitle || '');
     const offer = await this.pc.createOffer();
     await this.pc.setLocalDescription(offer);
@@ -219,9 +357,29 @@ TC.Calls = {
     }, 30000);
   },
 
-  onIncomingOffer(payload) {
-    if (this.pc || this.incomingOffer) {
-      // Уже заняты — вежливо отклоняем второй звонок
+  async onIncomingOffer(payload) {
+    if (this.pc) {
+      // Offer уже во время звонка — это ICE-restart от звонящего: принимаем
+      // его как renegotiation, а не вешаем трубку (иначе переподключение
+      // после обрыва умирает на ровном месте).
+      if (payload && payload.sdp) {
+        try {
+          await this.pc.setRemoteDescription(payload.sdp);
+          this._flushIce();
+          const answer = await this.pc.createAnswer();
+          await this.pc.setLocalDescription(answer);
+          TC.WS.sendCallSignal('call_answer', {
+            chat_id: this.currentChatId || payload.chat_id,
+            sdp: this._localDesc(this.pc.localDescription),
+          });
+        } catch {}
+      } else {
+        TC.WS.sendCallSignal('call_hangup', { chat_id: payload.chat_id });
+      }
+      return;
+    }
+    if (this.incomingOffer) {
+      // Уже заняты входящим — вежливо отклоняем второй звонок
       TC.WS.sendCallSignal('call_hangup', { chat_id: payload.chat_id });
       return;
     }
@@ -245,6 +403,8 @@ TC.Calls = {
     const modal = document.getElementById('incoming-call');
     if (modal) modal.classList.add('hidden');
     this.incomingOffer = null;
+    this._isCaller = false;
+    this._restartAttempts = 0;
     if (!this._supported()) {
       TC.UI.showToast('Звонки не поддерживаются в этом браузере');
       TC.WS.sendCallSignal('call_hangup', { chat_id: this.currentChatId });
@@ -258,11 +418,13 @@ TC.Calls = {
       this.currentChatId = null;
       return;
     }
-    this._ensurePC();
+    await this._ensurePC();
     this.localStream.getTracks().forEach(t => this.pc.addTrack(t, this.localStream));
+    this._applyBitrates();
     this._showCallWindow(this.callType, offer.from_name || '');
     try {
       await this.pc.setRemoteDescription(offer.sdp);
+      this._flushIce();
       const answer = await this.pc.createAnswer();
       await this.pc.setLocalDescription(answer);
     } catch {
@@ -284,6 +446,7 @@ TC.Calls = {
     }
     this.incomingOffer = null;
     this.currentChatId = null;
+    this._pendingIce = [];
   },
 
   async onAnswer(payload) {
@@ -293,13 +456,20 @@ TC.Calls = {
       this._ringTimer = null;
     }
     if (this.pc && payload && payload.sdp) {
-      try { await this.pc.setRemoteDescription(payload.sdp); } catch {}
+      try { await this.pc.setRemoteDescription(payload.sdp); this._flushIce(); } catch {}
     }
   },
 
   async onIce(payload) {
-    if (this.pc && payload && payload.candidate) {
+    if (!payload || !payload.candidate) return;
+    // Кандидаты НИЗЯ терять: пока звонок не принят (или ещё не пришёл answer),
+    // pc/remoteDescription нет — и раньше все кандидаты звонящего сгорали
+    // в первые же секунды, пока друг не нажимал «Ответить». Из-за этого
+    // звонки через NAT/SRFLX фактически не могли соединиться.
+    if (this.pc && this.pc.remoteDescription) {
       try { await this.pc.addIceCandidate(payload.candidate); } catch {}
+    } else {
+      this._pendingIce.push(payload.candidate);
     }
   },
 
@@ -328,6 +498,10 @@ TC.Calls = {
     }
     this.incomingOffer = null;
     this.currentChatId = null;
+    this._pendingIce = [];
+    this._isCaller = false;
+    this._restartAttempts = 0;
+    this._restarting = false;
     const win = document.getElementById('call-window');
     if (win) win.classList.add('hidden');
     const inc = document.getElementById('incoming-call');

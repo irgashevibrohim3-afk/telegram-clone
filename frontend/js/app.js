@@ -4,11 +4,11 @@ TC.App = (function() {
   let swReloaded = false;
   // Версия этой страницы. Сравнивается с /version.json на сервере:
   // если сервер новее — вкладка обновится сама.
-  const APP_VERSION = 37;
+  const APP_VERSION = 38;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
-    return window.innerWidth <= 768;
+    return window.innerWidth <= 900;
   }
 
   async function init() {

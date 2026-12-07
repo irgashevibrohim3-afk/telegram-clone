@@ -528,7 +528,7 @@ img.media-preview { cursor: zoom-in; }
   left: 50%;
   transform: translateX(-50%) rotate(135deg);
 }
-@media (max-width: 768px) {
+@media (max-width: 900px) {
   #call-local-video { width: 92px; height: 122px; bottom: auto; top: 64px; }
   .call-hangup-btn { bottom: 34px; }
 }
