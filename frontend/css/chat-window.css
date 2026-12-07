@@ -217,6 +217,119 @@
 .pinned-item { padding: 6px 10px; border-radius: 8px; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .pinned-item:hover { background: var(--tg-bubble-other-hover); }
 .emoji-panel { backdrop-filter: blur(18px) saturate(1.4); -webkit-backdrop-filter: blur(18px) saturate(1.4); }
+
+/* === Экраны поиска и закреплённых (на весь экран, чат скрыт) === */
+.search-view {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  background: transparent;
+}
+.app-shell.searching .sidebar,
+.app-shell.searching .chat-area,
+.app-shell.searching .mobile-container,
+.app-shell.pinned-open .sidebar,
+.app-shell.pinned-open .chat-area,
+.app-shell.pinned-open .mobile-container { display: none !important; }
+.search-header {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: calc(12px + env(safe-area-inset-top)) 16px 12px;
+  background: var(--tg-header);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-bottom: 1px solid var(--tg-border);
+}
+.search-input-wrap {
+  flex: 1;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--tg-input-bg);
+  border: 1px solid transparent;
+  border-radius: 999px;
+  padding: 0 16px;
+  box-shadow: var(--tg-shadow-sm);
+  min-width: 0;
+}
+.search-input-wrap:focus-within {
+  border-color: var(--tg-accent);
+  box-shadow: 0 0 0 4px var(--tg-focus-ring);
+}
+.search-input-wrap svg { width: 18px; height: 18px; color: var(--tg-text-muted); flex-shrink: 0; }
+.search-input-wrap input { flex: 1; padding: 11px 0; font-size: 15px; color: var(--tg-text); min-width: 0; }
+.search-title { flex: 1; font-size: 18px; font-weight: 750; letter-spacing: -0.01em; }
+.search-tabs { display: flex; gap: 6px; padding: 12px 14px 4px; flex-wrap: wrap; }
+.search-tab {
+  padding: 7px 14px;
+  border-radius: 999px;
+  font-size: 13px;
+  font-weight: 650;
+  color: var(--tg-text-secondary);
+  background: var(--tg-input-bg);
+  border: 1px solid var(--tg-border);
+  transition: background 0.15s, color 0.15s;
+}
+.search-tab.active { background: var(--tg-brand-gradient); color: #fff; border-color: transparent; }
+.search-results { flex: 1; overflow-y: auto; padding: 12px 8px calc(16px + env(safe-area-inset-bottom)); }
+.search-section-title {
+  font-size: 12px;
+  font-weight: 800;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--tg-text-muted);
+  padding: 14px 14px 6px;
+}
+.search-result-item {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin: 5px 6px;
+  padding: 11px 13px;
+  border-radius: 18px;
+  cursor: pointer;
+  border: 1px solid transparent;
+}
+.search-result-item:hover { background: var(--tg-bubble-other-hover); }
+.search-empty { text-align: center; padding: 44px 24px; color: var(--tg-text-secondary); }
+.search-empty-icon {
+  width: 84px;
+  height: 84px;
+  margin: 0 auto 16px;
+  border-radius: 26px;
+  display: grid;
+  place-items: center;
+  background: var(--tg-brand-gradient);
+  color: #fff;
+  box-shadow: 0 16px 36px rgba(124, 108, 255, 0.4);
+}
+.search-empty-icon svg { width: 40px; height: 40px; }
+.search-empty-title { font-size: 18px; font-weight: 750; color: var(--tg-text); margin-bottom: 6px; }
+.search-empty-hint { font-size: 14px; line-height: 1.5; }
+.btn-create-group { margin-top: 16px; }
+.pinned-unpin { margin-left: auto; }
+.search-open-btn {
+  order: 3;
+  flex-basis: 100%;
+  margin: 12px 0 2px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  width: 100%;
+  padding: 11px 16px;
+  border-radius: 999px;
+  background: var(--tg-input-bg);
+  color: var(--tg-text-muted);
+  font-size: 14px;
+  box-shadow: var(--tg-shadow-sm);
+  border: 1px solid transparent;
+  text-align: left;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+.search-open-btn:hover { border-color: var(--tg-accent); box-shadow: 0 0 0 4px var(--tg-focus-ring); }
+.search-open-btn svg { width: 18px; height: 18px; flex-shrink: 0; }
 #pinned-bar, #m-pinned-bar { cursor: pointer; }
 .pending-mark { opacity: 0.7; font-size: 12px; }
 img.media-preview { cursor: zoom-in; }

@@ -129,10 +129,7 @@
     <aside class="sidebar desktop-only" id="sidebar">
       <div class="sidebar-header">
         <div class="logo">Tinsel</div>
-        <div class="search-wrap">
-          <input type="text" id="chat-search" placeholder="Поиск по @username" />
-        </div>
-        <button class="icon-btn" id="btn-new-chat" title="Новый чат"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/></svg></button>
+        <button id="btn-open-search" class="search-open-btn" title="Поиск"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg><span>Поиск людей, групп и каналов</span></button>
         <button class="icon-btn" id="btn-profile" title="Профиль"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7 7 0 0 1 14 0"/></svg></button>
         <button class="icon-btn" id="btn-settings" title="Настройки"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 4h-7M10 4H3M21 12h-9M8 12H3M21 20h-5M12 20H3"/><path d="M14 2v4M8 10v4M16 18v4"/></svg></button>
       </div>
@@ -330,6 +327,29 @@
       </div>
     </div>
 
+
+  <section id="view-search" class="search-view hidden">
+    <header class="search-header">
+      <button class="icon-btn" id="btn-search-back" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button>
+      <div class="search-input-wrap"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg><input type="text" id="search-view-input" placeholder="Поиск людей, групп и каналов" autocomplete="off" /></div>
+    </header>
+    <div class="search-tabs" id="search-tabs">
+      <button class="search-tab active" data-stab="all">Все</button>
+      <button class="search-tab" data-stab="people">Люди</button>
+      <button class="search-tab" data-stab="groups">Группы</button>
+      <button class="search-tab" data-stab="channels">Каналы</button>
+    </div>
+    <div id="search-results" class="search-results"></div>
+  </section>
+
+  <section id="pinned-view" class="search-view pinned-view hidden">
+    <header class="search-header">
+      <button class="icon-btn" id="btn-pinned-back" title="Назад"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button>
+      <div class="search-title">Закреплённые сообщения</div>
+    </header>
+    <div id="pinned-list" class="search-results"></div>
+  </section>
+
     <div class="mobile-overlay hidden" id="mobile-overlay"></div>
   </section>
 
@@ -341,30 +361,6 @@
         <button class="modal-close" id="modal-close">✕</button>
       </div>
       <div class="modal-body">
-        <div class="profile-wrap" style="padding:4px 0 14px">
-          <div class="profile-avatar" id="p-profile-avatar">👤</div>
-          <div class="profile-name" id="p-profile-name">Имя</div>
-          <div class="profile-username" id="p-profile-username">@username</div>
-          <div class="profile-bio" id="p-profile-bio"></div>
-          <button class="btn btn-secondary" id="settings-avatar-btn" style="margin-top:8px">Изменить аватар</button>
-          <input type="file" id="settings-avatar-input" accept="image/*" hidden />
-        </div>
-        <div class="settings-item">
-          <span>Имя</span>
-          <input class="settings-input" id="settings-first-name" type="text" placeholder="Имя" />
-        </div>
-        <div class="settings-item">
-          <span>Фамилия</span>
-          <input class="settings-input" id="settings-last-name" type="text" placeholder="Фамилия" />
-        </div>
-        <div class="settings-item">
-          <span>Username</span>
-          <input class="settings-input" id="settings-username" type="text" placeholder="@username" />
-        </div>
-        <div class="settings-item">
-          <span>Сохранить профиль</span>
-          <button class="btn btn-secondary" id="settings-save-profile">Сохранить</button>
-        </div>
         <div class="settings-item">
           <span>Установить приложение</span>
           <button class="btn btn-secondary" id="btn-install-app">Установить</button>
@@ -403,6 +399,33 @@
           <span>Сменить пароль</span>
           <button class="btn btn-secondary" id="settings-change-password">Сменить</button>
         </div>
+      </div>
+    </div>
+  </div>
+
+
+  <div class="modal hidden" id="modal-profile">
+    <div class="modal-backdrop" id="modal-profile-backdrop"></div>
+    <div class="modal-content">
+      <div class="modal-header">
+        <div class="modal-title">Профиль</div>
+        <button class="modal-close" id="modal-close-profile">✕</button>
+      </div>
+      <div class="modal-body">
+        <div class="profile-wrap">
+          <div class="profile-avatar" id="pp-profile-avatar">👤</div>
+          <div class="profile-name" id="pp-profile-name">Имя</div>
+          <div class="profile-username" id="pp-profile-username">@username</div>
+          <div class="profile-bio" id="pp-profile-bio"></div>
+          <button class="btn btn-secondary" id="pp-avatar-btn">Изменить аватар</button>
+          <input type="file" id="pp-avatar-input" accept="image/*" hidden />
+        </div>
+        <div class="settings-item"><span>Имя</span><input class="settings-input" id="pp-first-name" type="text" placeholder="Имя" /></div>
+        <div class="settings-item"><span>Фамилия</span><input class="settings-input" id="pp-last-name" type="text" placeholder="Фамилия" /></div>
+        <div class="settings-item"><span>Username</span><input class="settings-input" id="pp-username" type="text" placeholder="@username" /></div>
+        <div class="settings-item"><span>Сохранить профиль</span><button class="btn btn-secondary" id="pp-save-profile">Сохранить</button></div>
+        <div class="settings-item"><span>Активные сессии</span><button class="btn btn-secondary" id="pp-btn-sessions">Показать</button></div>
+        <button class="profile-item" id="pp-btn-logout" style="color:#e74c3c;">Выйти</button>
       </div>
     </div>
   </div>

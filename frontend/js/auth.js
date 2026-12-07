@@ -7,7 +7,7 @@ TC.Auth.initProfile = async () => {
     const fullName = `${user.first_name || ''} ${user.last_name || ''}`.trim() || user.username;
     // Заполняем и мобильный профиль (m-profile-*), и блок профиля
     // в окне настроек на десктопе (p-profile-*).
-    ['m-profile', 'p-profile'].forEach((prefix) => {
+    ['m-profile', 'p-profile', 'pp-profile'].forEach((prefix) => {
       const nameEl = document.getElementById(`${prefix}-name`);
       if (nameEl) nameEl.textContent = fullName;
       const usernameEl = document.getElementById(`${prefix}-username`);

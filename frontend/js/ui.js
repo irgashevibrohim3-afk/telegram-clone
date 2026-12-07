@@ -83,16 +83,32 @@ TC.UI = {
       }
     });
   },
+  async showSessions() {
+    try {
+      const data = await TC.Api.get('/sessions');
+      const list = Array.isArray(data) ? data : (data.items || []);
+      if (!list.length) { this.showToast('Активных сессий не найдено'); return; }
+      const lines = list.map((s, i) => {
+        const dev = s.device_name || s.user_agent || 'Устройство';
+        const ip = s.ip_address || s.ip || '';
+        return `${i + 1}. ${dev}${ip ? ' · ' + ip : ''}`;
+      });
+      alert(`Активные сессии (${list.length}):\n` + lines.join('\n'));
+    } catch { this.showToast('Не удалось загрузить сессии'); }
+  },
+
   fillProfileInputs(force = false) {
     try {
       const user = TC.Storage.get('tc_user', null);
       if (!user) return;
-      const f = document.getElementById('settings-first-name');
-      const l = document.getElementById('settings-last-name');
-      const u = document.getElementById('settings-username');
-      if (f && (force || !f.value)) f.value = user.first_name || '';
-      if (l && (force || !l.value)) l.value = user.last_name || '';
-      if (u && (force || !u.value)) u.value = user.username || '';
+      [['settings-first-name', 'pp-first-name', 'first_name'],
+       ['settings-last-name', 'pp-last-name', 'last_name'],
+       ['settings-username', 'pp-username', 'username']].forEach(([a, b, key]) => {
+        [a, b].forEach(id => {
+          const el = document.getElementById(id);
+          if (el && (force || !el.value)) el.value = user[key] || '';
+        });
+      });
     } catch {}
   },
   setTheme(theme) {
@@ -132,22 +148,10 @@ TC.UI = {
       this.syncThemeUI();
     });
     // Пункт «Активные сессии» в профиле
-    document.getElementById('m-btn-sessions')?.addEventListener('click', async () => {
-      try {
-        const data = await TC.Api.get('/sessions');
-        const list = Array.isArray(data) ? data : (data.items || []);
-        if (!list.length) { this.showToast('Активных сессий не найдено'); return; }
-        const lines = list.map((s, i) => {
-          const dev = s.device_name || s.user_agent || 'Устройство';
-          const ip = s.ip_address || s.ip || '';
-          return `${i + 1}. ${dev}${ip ? ' · ' + ip : ''}`;
-        });
-        alert(`Активные сессии (${list.length}):\n` + lines.join('\n'));
-      } catch { this.showToast('Не удалось загрузить сессии'); }
-    });
-    // ✏️ в профиле — окно настроек с редактированием имени
+    document.getElementById('m-btn-sessions')?.addEventListener('click', () => this.showSessions());
+    // ✏️ в профиле — окно профиля с редактированием
     document.getElementById('m-btn-edit-profile')?.addEventListener('click', () => {
-      document.getElementById('modal-settings')?.classList.remove('hidden');
+      document.getElementById('modal-profile')?.classList.remove('hidden');
       this.fillProfileInputs();
     });
   },
@@ -287,18 +291,19 @@ TC.UI = {
       document.getElementById('modal-settings').classList.remove('hidden');
       this.fillProfileInputs();
     });
-    // Кнопка «Профиль» (👤) на десктопе открывает то же окно — блок профиля
-    // теперь находится сверху окна настроек (p-profile-*).
+    // Человечек открывает именно ПРОФИЛЬ (аватар/имя/username/сессии/выход),
+    // а слайдеры — НАСТРОЙКИ (тема/фон/пуш/установка/пароль): разный функционал.
     document.getElementById('btn-profile')?.addEventListener('click', () => {
-      document.getElementById('modal-settings').classList.remove('hidden');
+      document.getElementById('modal-profile')?.classList.remove('hidden');
       if (TC.Auth && TC.Auth.initProfile) TC.Auth.initProfile();
-      this.fillProfileInputs();
+      this.fillProfileInputs(true);
     });
     // Сохранить имя/фамилию/username (PATCH /users/me; пустое поле = не менять)
-    document.getElementById('settings-save-profile')?.addEventListener('click', async () => {
-      const f = (document.getElementById('settings-first-name')?.value || '').trim();
-      const l = (document.getElementById('settings-last-name')?.value || '').trim();
-      const uRaw = (document.getElementById('settings-username')?.value || '').trim().replace(/^@+/, '');
+    const saveProfile = async () => {
+      const getVal = (id) => (document.getElementById(id)?.value || '').trim();
+      const f = getVal('pp-first-name') || getVal('settings-first-name');
+      const l = getVal('pp-last-name') || getVal('settings-last-name');
+      const uRaw = (getVal('pp-username') || getVal('settings-username')).replace(/^@+/, '');
       const cur = TC.Storage.get('tc_user', null);
       const body = { first_name: f || null, last_name: l || null };
       if (uRaw && (!cur || uRaw.toLowerCase() !== (cur.username || '').toLowerCase())) {
@@ -312,26 +317,34 @@ TC.UI = {
       } catch (err) {
         TC.UI.showToast(err.message || 'Не удалось сохранить профиль');
       }
-    });
+    };
+    document.getElementById('settings-save-profile')?.addEventListener('click', saveProfile);
+    document.getElementById('pp-save-profile')?.addEventListener('click', saveProfile);
+    document.getElementById('pp-btn-sessions')?.addEventListener('click', () => this.showSessions());
+    document.getElementById('pp-btn-logout')?.addEventListener('click', () => TC.App.logout());
     // Аватар: кнопка открывает выбор файла, файл уходит в POST /users/me/avatar
-    const avatarInput = document.getElementById('settings-avatar-input');
-    document.getElementById('settings-avatar-btn')?.addEventListener('click', () => {
-      avatarInput?.click();
-    });
-    avatarInput?.addEventListener('change', async () => {
-      const file = avatarInput.files && avatarInput.files[0];
-      if (!file) return;
-      const fd = new FormData();
-      fd.append('file', file);
-      try {
-        await TC.Api.post('/users/me/avatar', fd);
-        TC.UI.showToast('Аватар обновлён');
-        if (TC.Auth && TC.Auth.initProfile) await TC.Auth.initProfile();
-      } catch (err) {
-        TC.UI.showToast(err.message || 'Не удалось загрузить аватар');
-      }
-      avatarInput.value = '';
-    });
+    const bindAvatar = (btnId, inputId) => {
+      const input = document.getElementById(inputId);
+      document.getElementById(btnId)?.addEventListener('click', () => {
+        input?.click();
+      });
+      input?.addEventListener('change', async () => {
+        const file = input.files && input.files[0];
+        if (!file) return;
+        const fd = new FormData();
+        fd.append('file', file);
+        try {
+          await TC.Api.post('/users/me/avatar', fd);
+          TC.UI.showToast('Аватар обновлён');
+          if (TC.Auth && TC.Auth.initProfile) await TC.Auth.initProfile();
+        } catch (err) {
+          TC.UI.showToast(err.message || 'Не удалось загрузить аватар');
+        }
+        input.value = '';
+      });
+    };
+    bindAvatar('settings-avatar-btn', 'settings-avatar-input');
+    bindAvatar('pp-avatar-btn', 'pp-avatar-input');
     // Фон чатов: пресеты-градиенты, своё фото (в БД) и сброс
     const BG_PRESETS = {
       sunset: 'linear-gradient(135deg,#ff9966 0%,#ff5e62 100%)',
@@ -372,6 +385,12 @@ TC.UI = {
     document.getElementById('modal-close')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.add('hidden');
     });
+    document.getElementById('modal-close-profile')?.addEventListener('click', () => {
+      document.getElementById('modal-profile')?.classList.add('hidden');
+    });
+    document.getElementById('modal-profile-backdrop')?.addEventListener('click', () => {
+      document.getElementById('modal-profile')?.classList.add('hidden');
+    });
     document.getElementById('modal-backdrop')?.addEventListener('click', () => {
       document.getElementById('modal-settings').classList.add('hidden');
     });
@@ -401,8 +420,9 @@ TC.UI = {
     });
   },
   initChatHeader() {
-    // 📌 Закреплённые сообщения чата
-    document.getElementById('btn-pin-message')?.addEventListener('click', () => this.togglePinnedBar());
+    // 📌 Закреплённые сообщения чата (отдельный экран, чат скрывается)
+    document.getElementById('btn-pin-message')?.addEventListener('click', () => this.togglePinnedView());
+    document.getElementById('btn-pinned-back')?.addEventListener('click', () => this.closePinnedView());
     // 🔍 Поиск сообщений в текущем чате
     document.getElementById('btn-search-chat')?.addEventListener('click', () => this.searchInChat());
     // ⋮ Меню чата (десктоп и мобильный)
@@ -474,6 +494,91 @@ TC.UI = {
     } catch {}
   },
 
+  async togglePinnedView() {
+    // 📌 сверху открывает ОТДЕЛЬНЫЙ экран только с закреплёнными —
+    // весь чат при этом скрывается (как просил пользователь).
+    const view = document.getElementById('pinned-view');
+    if (!view) return;
+    if (!view.classList.contains('hidden')) {
+      this.closePinnedView();
+      return;
+    }
+    if (!TC.Chat.currentChatId) {
+      TC.UI.showToast('Сначала выберите чат');
+      return;
+    }
+    await this.renderPinnedList();
+    document.querySelector('.app-shell')?.classList.add('pinned-open');
+    view.classList.remove('hidden');
+  },
+
+  closePinnedView() {
+    document.querySelector('.app-shell')?.classList.remove('pinned-open');
+    document.getElementById('pinned-view')?.classList.add('hidden');
+  },
+
+  async renderPinnedList() {
+    const cid = TC.Chat.currentChatId;
+    const listEl = document.getElementById('pinned-list');
+    if (!cid || !listEl) return;
+    try {
+      const pins = await TC.Api.get(`/messages/pinned?chat_id=${cid}`);
+      listEl.innerHTML = '';
+      if (!pins || !pins.length) {
+        listEl.innerHTML = '<div class="search-empty"><div class="search-empty-title">Нет закреплённых сообщений</div><div class="search-empty-hint">Закрепите сообщение из его меню</div></div>';
+        return;
+      }
+      const me = TC.Storage.get('tc_user');
+      pins.forEach(p => {
+        const item = document.createElement('div');
+        item.className = 'search-result-item';
+        item.dataset.messageId = p.id;
+        const name = me && p.sender_id === me.id
+          ? 'Вы'
+          : `${p.sender_first_name || ''} ${p.sender_last_name || ''}`.trim() || p.sender_username || '';
+        const text = p.text || p.media_file_name || 'Вложение';
+        const time = new Date(p.created_at).toLocaleTimeString(
+          TC.I18n.current === 'ru' ? 'ru-RU' : 'en-US', { hour: '2-digit', minute: '2-digit' });
+        item.innerHTML = `<div class="chat-item-avatar">${p.sender_avatar_url ? `<img src="${p.sender_avatar_url}" alt=""/>` : '👤'}</div>
+          <div class="chat-item-info">
+            <div class="chat-item-header"><div class="chat-item-title"></div><div class="chat-item-time"></div></div>
+            <div class="chat-item-preview"><div class="chat-item-text"></div></div>
+          </div>
+          <button type="button" class="icon-btn pinned-unpin" title="Открепить">✕</button>`;
+        item.querySelector('.chat-item-title').textContent = name;
+        item.querySelector('.chat-item-time').textContent = time;
+        item.querySelector('.chat-item-text').textContent = '📌 ' + text;
+        item.addEventListener('click', async (e) => {
+          if (e.target.closest('.pinned-unpin')) return;
+          this.closePinnedView();
+          await TC.Messages.loadMessages(cid);
+          const target = document.querySelector(`.message[data-message-id="${p.id}"]`);
+          if (target) {
+            target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            target.classList.add('flash');
+            setTimeout(() => target.classList.remove('flash'), 1300);
+          } else {
+            TC.UI.showToast('Сообщение не на экране — обнови чат');
+          }
+        });
+        item.querySelector('.pinned-unpin')?.addEventListener('click', async (e) => {
+          e.stopPropagation();
+          try { await TC.Api.del(`/messages/${p.id}/pin`); } catch {}
+          TC.Messages.loadMessages(cid);
+          await this.renderPinnedList();
+          const view = document.getElementById('pinned-view');
+          if (view && !view.classList.contains('hidden')) {
+            const left = listEl.querySelectorAll('.search-result-item');
+            if (!left.length) this.closePinnedView();
+          }
+        });
+        listEl.appendChild(item);
+      });
+    } catch {
+      TC.UI.showToast('Не удалось загрузить закреплённые');
+    }
+  },
+
   async togglePinnedBar() {
     const bar = document.getElementById('pinned-bar');
     if (bar && !bar.classList.contains('hidden')) {
@@ -541,7 +646,7 @@ TC.UI = {
       close();
       if (!op) return;
       if (op === 'info') await this.chatInfo();
-      else if (op === 'pinned') await this.togglePinnedBar();
+      else if (op === 'pinned') await this.togglePinnedView();
       else if (op === 'clear') await this.clearChatHistory();
     });
   },
