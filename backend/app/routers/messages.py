@@ -403,6 +403,9 @@ async def get_message_endpoint(
     message = result.scalar_one_or_none()
     if not message:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
+    if message.deleted_for_all:
+        # Удалено для всех — бесследно: ни текста, ни плашки «удалено»
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Сообщение не найдено")
     await ensure_chat_member(db, current_user, message.chat_id)
     pin_row = await db.execute(
         select(MessagePin.id).where(MessagePin.message_id == message_id)

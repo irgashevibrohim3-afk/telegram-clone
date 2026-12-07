@@ -52,6 +52,7 @@ async def list_chats(
         last_msg_result = await db.execute(
             select(Message)
             .where(Message.chat_id == chat.id)
+            .where(Message.deleted_for_all.is_(False))
             .order_by(Message.created_at.desc())
             .limit(1)
         )

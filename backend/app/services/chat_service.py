@@ -315,6 +315,7 @@ async def get_unread_count(
             Message.chat_id == chat_id,
             Message.id > last_read_id,
             Message.sender_id != user_id,
+            Message.deleted_for_all.is_(False),
         )
     )
     return result.scalar() or 0

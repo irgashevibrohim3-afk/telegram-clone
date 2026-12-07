@@ -93,6 +93,7 @@ async def get_messages(
         select(Message)
         .where(Message.chat_id == chat_id)
         .where(~deleted_for_me)
+        .where(Message.deleted_for_all.is_(False))
         .options(
             selectinload(Message.sender),
             selectinload(Message.reactions),
@@ -292,7 +293,7 @@ async def search_messages(
     like = f"%{query}%"
     base = select(Message).where(
         (Message.text.ilike(like)) | (Message.text_html.ilike(like))
-    )
+    ).where(Message.deleted_at.is_(None))
 
     if chat_id:
         result = await db.execute(
