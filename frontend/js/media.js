@@ -2,6 +2,7 @@ window.TC = window.TC || {};
 TC.Media = {
   recorder: null,
   chunks: [],
+  _uploading: false,
   _stream: null,
   _mode: null,
   _startAt: 0,
@@ -51,6 +52,8 @@ TC.Media = {
       alert(TC.I18n.t('file_too_large'));
       return;
     }
+    if (this._uploading) return;
+    this._uploading = true;
     const fd = new FormData();
     fd.append('file', file);
     TC.UI.showToast(TC.I18n.t('upload_progress'));
@@ -78,6 +81,8 @@ TC.Media = {
       } else {
         alert(err.message || TC.I18n.t('error_unknown'));
       }
+    } finally {
+      this._uploading = false;
     }
   },
 

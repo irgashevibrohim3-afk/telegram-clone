@@ -6,6 +6,7 @@ TC.Messages = (function() {
   let currentChatId = null;
   let replyTarget = null;
   let lastMarkedReadId = 0;
+  let sending = false;
   let lastListSignature = '';
   const messageCache = new Map();
 
@@ -293,6 +294,12 @@ TC.Messages = (function() {
 
   async function sendMessage(text, replyTo = null, media = null) {
     if (!currentChatId) return;
+    // Защита от дублей: пока предыдущее сообщение не ушло (сервер спит —
+    // запрос висит ~минуту), повторные клики/Enter игнорируем, иначе
+    // при пробуждении сервера все они уйдут разом спамом.
+    if (sending) return;
+    sending = true;
+    [els.send, els.mSend].forEach(b => { if (b) b.disabled = true; });
     const rid = replyTo || (replyTarget ? replyTarget.id : null);
     const payload = { chat_id: currentChatId, text };
     if (rid) payload.reply_to_message_id = rid;
@@ -320,6 +327,10 @@ TC.Messages = (function() {
         return;
       }
       alert(err.message || TC.I18n.t('error_unknown'));
+    } finally {
+      sending = false;
+      const hasText = !!((els.input && els.input.value.trim()) || (els.mInput && els.mInput.value.trim()));
+      [els.send, els.mSend].forEach(b => { if (b) b.disabled = !hasText; });
     }
   }
 

@@ -102,6 +102,9 @@ html, body {
 *::-webkit-scrollbar-thumb:hover { background: rgba(128, 140, 160, 0.7); background-clip: content-box; }
 
 :focus-visible { outline: 2px solid var(--tg-accent); outline-offset: 2px; }
+/* У текстовых полей свой индикатор фокуса (подсветка пилюли/кольцо) —
+   второй outline давал лишнюю «фиолетовую рамку» внутри поля ввода */
+input:focus-visible, textarea:focus-visible, select:focus-visible { outline: none; }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after {
