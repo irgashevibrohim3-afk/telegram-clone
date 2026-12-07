@@ -4,7 +4,7 @@ TC.App = (function() {
   let swReloaded = false;
   // Версия этой страницы. Сравнивается с /version.json на сервере:
   // если сервер новее — вкладка обновится сама.
-  const APP_VERSION = 16;
+  const APP_VERSION = 17;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
@@ -42,14 +42,16 @@ TC.App = (function() {
 
           // Периодически спрашиваем у сервера, не вышла ли новая версия.
           // Пока вкладка открыта — она обновится сама, без действий пользователя.
-          setInterval(() => reg.update().catch(() => {}), 60000);
+          setInterval(() => reg.update().catch(() => {}), 30000);
         })
         .catch(() => {});
 
       // Страховка на случай, если Service Worker недоступен/заблокирован:
       // сравниваем версию на сервере с версией в этой странице.
-      setInterval(() => {
-        if (typeof fetch !== 'function') return;
+      // Проверяем часто и при возврате на вкладку: после деплоя страница
+      // обновляется сама за секунды, без Cmd+R и /update.
+      const checkVersion = () => {
+        if (typeof fetch !== 'function' || swReloaded) return;
         fetch(`/version.json?t=${Date.now()}`, { cache: 'no-store' })
           .then((r) => r.json())
           .then((data) => {
@@ -59,7 +61,13 @@ TC.App = (function() {
             }
           })
           .catch(() => {});
-      }, 60000);
+      };
+      checkVersion();
+      setInterval(checkVersion, 15000);
+      document.addEventListener('visibilitychange', () => {
+        if (!document.hidden) checkVersion();
+      });
+      window.addEventListener('online', checkVersion);
     }
   }
 
