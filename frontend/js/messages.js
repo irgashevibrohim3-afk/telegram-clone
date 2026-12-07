@@ -289,7 +289,7 @@ TC.Messages = (function() {
       if (!appendMessage(created)) loadMessages(currentChatId);
       TC.WS.sendMessage(currentChatId, text, rid);
     } catch (err) {
-      const isNetworkError = err && (err.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(err.message || ''));
+      const isNetworkError = err && (err.name === 'TypeError' || err.status >= 500 || /failed to fetch|networkerror|load failed|server unavailable|http 502|http 503|http 504/i.test(err.message || ''));
       if (isNetworkError) {
         // Сеть недоступна: сообщение не теряем — в очередь и ⏳-пузырь
         const q = loadOutbox();

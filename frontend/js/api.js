@@ -29,13 +29,21 @@ TC.Api = (function() {
             TC.Storage.setRefresh(data.refresh_token);
             headers.Authorization = `Bearer ${data.access_token}`;
             res = await fetch(url, { ...options, headers, _retry: true });
+          } else if (rr.status >= 500) {
+            // Сервер спит/просыпается (Render отдаёт 502): это НЕ протухший
+            // токен — токены не трогаем, ошибку пробрасываем как сетевую,
+            // вызывающий код положит сообщение в офлайн-очередь.
+            const netErr = new Error('Server unavailable');
+            netErr.status = rr.status;
+            throw netErr;
           } else {
             clearToken();
             TC.Storage.clearRefresh();
             location.hash = '#auth';
             throw new Error(TC.I18n.t('error_auth'));
           }
-        } catch {
+        } catch (err) {
+          if (err && (err.name === 'TypeError' || err.status >= 500)) throw err;
           clearToken();
           TC.Storage.clearRefresh();
           location.hash = '#auth';

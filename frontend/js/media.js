@@ -73,7 +73,11 @@ TC.Media = {
       TC.Drafts.clear(chatId);
       if (!TC.Messages.appendMessage(created)) TC.Messages.loadMessages(chatId);
     } catch (err) {
-      alert(err.message || TC.I18n.t('error_unknown'));
+      if (err && (err.name === 'TypeError' || err.status >= 500)) {
+        TC.UI.showToast('Сервер просыпается… попробуйте отправить ещё раз через минуту', 6000);
+      } else {
+        alert(err.message || TC.I18n.t('error_unknown'));
+      }
     }
   },
 

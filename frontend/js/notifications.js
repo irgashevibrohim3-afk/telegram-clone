@@ -71,8 +71,12 @@ TC.Notifications = {
     }
     try {
       const permission = await Notification.requestPermission();
+      if (permission === 'denied') {
+        TC.UI.showToast('Уведомления запрещены в браузере. Разрешите их: iPhone — «Настройки» → «Уведомления» → Tinsel; Android — «Настройки» → «Приложения» → Chrome → «Уведомления»; Mac — Safari → Настройки → Веб-сайты → Уведомления. Потом нажмите «Включить» ещё раз', 8000);
+        return false;
+      }
       if (permission !== 'granted') {
-        TC.UI.showToast('Разрешение на уведомления не выдано');
+        TC.UI.showToast('Нажмите «Разрешить» в запросе браузера, чтобы включить уведомления', 6000);
         return false;
       }
       const reg = await navigator.serviceWorker.ready;
