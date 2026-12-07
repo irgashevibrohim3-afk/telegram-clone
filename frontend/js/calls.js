@@ -399,7 +399,8 @@ TC.Calls = {
       }
       const win0 = document.getElementById('call-window');
       if (win0) win0.classList.add('hidden');
-      this._pendingIce = [];
+      // _pendingIce НЕ чистим: там кандидаты звонящего, они понадобятся
+      // после ответа (flush в answerCall).
       this._isCaller = false;
       // ниже — обычный путь входящего звонка
     } else if (this.pc) {
