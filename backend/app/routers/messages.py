@@ -123,6 +123,19 @@ async def send_message_endpoint(
         exclude_id=message.sender_id,
     )
 
+    # Push-уведомления остальным участникам (ошибки пуша не ломают отправку)
+    try:
+        from app.services.push_service import send_push_to_user
+
+        _members = await get_chat_members(db, message.chat_id)
+        _title = message.sender.first_name or message.sender.username
+        _body = (message.text or "")[:120] or "📎 Вложение"
+        for _mb in _members:
+            if _mb.user_id != message.sender_id:
+                await send_push_to_user(db, _mb.user_id, _title, _body, "/")
+    except Exception:
+        pass
+
     return MessageOut(
         id=message.id,
         chat_id=message.chat_id,

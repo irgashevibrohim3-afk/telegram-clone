@@ -47,6 +47,7 @@ TC.Messages = (function() {
       const list = await TC.Api.get(`/messages?chat_id=${chatId}&limit=50&offset=${messagesOffset}`);
       renderMessages(list, reset);
       maybeMarkRead(list);
+      if (loadOutbox().length) flushOutbox();
       messagesOffset += list.length;
       hasMore = list.length === 50;
     } catch (err) {
@@ -152,6 +153,53 @@ TC.Messages = (function() {
     return out;
   }
 
+  // === Офлайн-очередь сообщений: нет сети — положим и отправим позже ===
+  const OUTBOX_KEY = 'tc_outbox';
+  let flushingOutbox = false;
+  function loadOutbox() {
+    try { return JSON.parse(localStorage.getItem(OUTBOX_KEY) || '[]'); } catch { return []; }
+  }
+  function saveOutbox(q) {
+    try { localStorage.setItem(OUTBOX_KEY, JSON.stringify(q)); } catch {}
+  }
+  function appendPendingBubble(text) {
+    const div = document.createElement('div');
+    div.className = 'message me pending';
+    div.innerHTML = `<div class="message-bubble">${renderMarkdown(text)} <span class="pending-mark">⏳</span></div>`;
+    [els.messages, els.mMessages].forEach(c => {
+      if (c) {
+        c.appendChild(div.cloneNode(true));
+        c.scrollTop = c.scrollHeight;
+      }
+    });
+  }
+  async function flushOutbox() {
+    if (flushingOutbox) return;
+    flushingOutbox = true;
+    try {
+      let q = loadOutbox();
+      while (q.length) {
+        const item = q[0];
+        try {
+          await TC.Api.post('/messages', {
+            chat_id: item.chat_id,
+            text: item.text,
+            ...(item.reply_to_message_id ? { reply_to_message_id: item.reply_to_message_id } : {}),
+          });
+        } catch { break; }
+        q = q.slice(1);
+        saveOutbox(q);
+      }
+      if (!q.length && currentChatId) loadMessages(currentChatId);
+    } finally {
+      flushingOutbox = false;
+    }
+  }
+  window.addEventListener('online', () => flushOutbox());
+  setInterval(() => {
+    if (navigator.onLine && loadOutbox().length) flushOutbox();
+  }, 15000);
+
   async function sendMessage(text, replyTo = null, media = null) {
     if (!currentChatId) return;
     const rid = replyTo || (replyTarget ? replyTarget.id : null);
@@ -167,6 +215,19 @@ TC.Messages = (function() {
       loadMessages(currentChatId);
       TC.WS.sendMessage(currentChatId, text, rid);
     } catch (err) {
+      const isNetworkError = err && (err.name === 'TypeError' || /failed to fetch|networkerror|load failed/i.test(err.message || ''));
+      if (isNetworkError) {
+        // Сеть недоступна: сообщение не теряем — в очередь и ⏳-пузырь
+        const q = loadOutbox();
+        q.push({ chat_id: currentChatId, text, reply_to_message_id: rid, ts: Date.now() });
+        saveOutbox(q);
+        clearReply();
+        if (els.input) els.input.value = '';
+        if (els.mInput) els.mInput.value = '';
+        appendPendingBubble(text);
+        TC.UI.showToast('Нет сети — сообщение отправится позже');
+        return;
+      }
       alert(err.message || TC.I18n.t('error_unknown'));
     }
   }

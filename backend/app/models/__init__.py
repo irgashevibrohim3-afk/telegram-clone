@@ -12,6 +12,7 @@ from app.models.message_pin import MessagePin
 from app.models.push_subscription import PushSubscription
 from app.models.media_file import MediaFile
 from app.models.message_deletion import MessageDeletion
+from app.models.vapid_key import VapidKey
 
 __all__ = [
     "Base",
@@ -27,4 +28,5 @@ __all__ = [
     "PushSubscription",
     "MediaFile",
     "MessageDeletion",
+    "VapidKey",
 ]

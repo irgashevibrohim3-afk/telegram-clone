@@ -148,6 +148,14 @@ TC.UI = {
     });
   },
   initInstall() {
+    // Уже открыто как установленное приложение — кнопки установки прячем
+    if (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) {
+      ['btn-install-app', 'm-btn-install'].forEach(id => {
+        const b = document.getElementById(id);
+        if (b) b.style.display = 'none';
+      });
+      return;
+    }
     // Запоминаем событие установки (Android/Chrome), чтобы показать
     // настоящую кнопку «Установить»; где его нет — показываем инструкцию.
     window.addEventListener('beforeinstallprompt', (e) => {

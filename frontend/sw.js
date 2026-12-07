@@ -1,12 +1,13 @@
 // Кэш-версия. При каждом изменении JS/CSS в её номере надо поднимать единицу —
 // иначе старые файлы останутся в кэше и на сервере появятся правки,
 // а в браузере продолжит работать старая версия.
-const CACHE_NAME = "telegram-clone-v15";
+const CACHE_NAME = "telegram-clone-v16";
 
 const STATIC_ASSETS = [
   "/",
   "/index.html",
   "/manifest.json",
+  "/offline.html",
   "/icon-192.png",
   "/icon-512.png",
   "/css/variables.css",
@@ -82,6 +83,8 @@ self.addEventListener("fetch", (event) => {
         if (request.mode === "navigate") {
           const home = await caches.match("/index.html");
           if (home) return home;
+          const offline = await caches.match("/offline.html");
+          if (offline) return offline;
         }
         throw err;
       })

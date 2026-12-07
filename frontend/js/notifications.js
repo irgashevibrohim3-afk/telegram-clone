@@ -4,6 +4,8 @@ TC.Notifications = {
   init() {
     this.audio = new Audio();
     this.audio.src = 'data:audio/wav;base64,UklGRiQAAABXQVZFZm10IBAAAAABAAEAQB8AAEAfAAABAAgAZGF0YQAAAAA=';
+    document.getElementById('settings-push-btn')?.addEventListener('click', () => this.registerPush());
+    document.getElementById('m-btn-push')?.addEventListener('click', () => this.registerPush());
   },
   playSound() {
     try { this.audio.play().catch(() => {}); } catch {}
@@ -17,14 +19,22 @@ TC.Notifications = {
     this.updateTitleBadge();
   },
   async registerPush() {
-    if (!('serviceWorker' in navigator) || !('PushManager' in window)) return;
+    if (!('serviceWorker' in navigator) || !('PushManager' in window)) {
+      TC.UI.showToast('Push-уведомления не поддерживаются в этом браузере');
+      return false;
+    }
     try {
+      const permission = await Notification.requestPermission();
+      if (permission !== 'granted') {
+        TC.UI.showToast('Разрешение на уведомления не выдано');
+        return false;
+      }
       const reg = await navigator.serviceWorker.ready;
+      // Настоящий публичный ключ VAPID приходит с сервера (хранится в БД)
+      const { public_key: publicKey } = await TC.Api.get('/subscriptions/vapid-public');
       const sub = await reg.pushManager.subscribe({
         userVisibleOnly: true,
-        applicationServerKey: TC.Notifications.urlBase64ToUint8Array(
-          'BGn8x7J3K4L5M6N7O8P9Q0R1S2T3U4V5W6X7Y8Z9'
-        )
+        applicationServerKey: TC.Notifications.urlBase64ToUint8Array(publicKey)
       });
       await TC.Api.post('/subscriptions', {
         endpoint: sub.endpoint,
@@ -32,8 +42,10 @@ TC.Notifications = {
         auth: btoa(String.fromCharCode(...new Uint8Array(sub.getKey('auth'))))
       });
       TC.UI.showToast(TC.I18n.t('push_subscribed'));
+      return true;
     } catch (err) {
       TC.UI.showToast(TC.I18n.t('push_error'));
+      return false;
     }
   },
   urlBase64ToUint8Array(base64String) {

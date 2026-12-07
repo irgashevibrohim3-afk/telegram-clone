@@ -16,6 +16,18 @@ class PushSubscriptionIn(BaseModel):
     auth: str
 
 
+@router.get("/vapid-public")
+async def vapid_public_key(
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Публичный ключ VAPID для подписки браузера на push (приватный — в БД)."""
+    from app.services.push_service import get_or_create_vapid
+
+    public_key, _ = await get_or_create_vapid(db)
+    return {"public_key": public_key}
+
+
 @router.post("", status_code=status.HTTP_204_NO_CONTENT)
 async def save_push_subscription(
     data: PushSubscriptionIn,
