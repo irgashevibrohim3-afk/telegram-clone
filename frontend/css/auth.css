@@ -1,5 +1,52 @@
-.auth-card { animation: slideUp 0.3s ease; }
-@keyframes slideUp {
-  from { opacity: 0; transform: translateY(20px); }
-  to { opacity: 1; transform: translateY(0); }
+/* Экран входа: мягкие цветные пятна фона + стеклянная карточка */
+.auth-view::before,
+.auth-view::after {
+  content: "";
+  position: absolute;
+  border-radius: 50%;
+  filter: blur(50px);
+  pointer-events: none;
+}
+.auth-view::before {
+  width: 540px;
+  height: 540px;
+  background: radial-gradient(circle, rgba(124, 108, 255, 0.55), transparent 65%);
+  top: -170px;
+  left: -130px;
+}
+.auth-view::after {
+  width: 480px;
+  height: 480px;
+  background: radial-gradient(circle, rgba(34, 184, 240, 0.45), transparent 65%);
+  bottom: -150px;
+  right: -110px;
+}
+
+.auth-tagline {
+  text-align: center;
+  color: var(--tg-text-secondary);
+  font-size: 14px;
+  margin-bottom: 16px;
+}
+
+.auth-features {
+  display: flex;
+  gap: 8px;
+  justify-content: center;
+  flex-wrap: wrap;
+  margin-bottom: 22px;
+}
+.auth-features span {
+  background: var(--tg-bubble-other-hover);
+  border-radius: 999px;
+  padding: 6px 12px;
+  font-size: 12px;
+  font-weight: 650;
+  color: var(--tg-text-secondary);
+}
+
+.auth-card { animation: authPop 0.45s cubic-bezier(0.22, 1, 0.36, 1); }
+@keyframes authPop {
+  from { opacity: 0; transform: translateY(18px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
 }

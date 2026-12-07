@@ -5,7 +5,7 @@
   height: 100dvh;
   max-height: 100vh;
   max-height: 100dvh;
-  background: var(--tg-bg);
+  background: transparent;
 }
 
 .mobile-screen {
@@ -19,49 +19,67 @@
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 10px 16px;
+  padding: calc(10px + env(safe-area-inset-top)) 14px 10px;
   background: var(--tg-header);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
   border-bottom: 1px solid var(--tg-border);
   z-index: 20;
 }
 .mobile-title {
-  font-size: 18px;
-  font-weight: 600;
+  font-size: 19px;
+  font-weight: 750;
+  letter-spacing: -0.02em;
   color: var(--tg-text);
 }
-.mobile-actions { display: flex; gap: 8px; }
+.mobile-actions { display: flex; gap: 6px; }
 
 .mobile-search {
-  padding: 8px 16px;
-  border-bottom: 1px solid var(--tg-border);
-  background: var(--tg-header);
+  padding: 10px 14px;
+  background: transparent;
 }
 .mobile-search input {
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid var(--tg-input-border);
-  border-radius: 20px;
+  padding: 11px 16px;
+  border: 1px solid transparent;
+  border-radius: 999px;
   background: var(--tg-input-bg);
+  box-shadow: var(--tg-shadow-sm);
   color: var(--tg-text);
   font-size: 14px;
 }
+.mobile-search input:focus {
+  border-color: var(--tg-accent);
+  box-shadow: 0 0 0 4px var(--tg-focus-ring);
+  outline: none;
+}
 
-.mobile-chat-list { flex: 1; overflow-y: auto; }
-.mobile-footer { padding: 8px 16px; background: var(--tg-header); border-top: 1px solid var(--tg-border); }
+.mobile-chat-list { flex: 1; overflow-y: auto; padding: 6px 2px; }
+.mobile-footer {
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom));
+  background: var(--tg-header);
+  backdrop-filter: blur(18px) saturate(1.4);
+  -webkit-backdrop-filter: blur(18px) saturate(1.4);
+  border-top: 1px solid var(--tg-border);
+}
 
 .mobile-overlay {
   position: fixed;
   inset: 0;
-  background: rgba(0,0,0,0.3);
+  background: rgba(5, 8, 18, 0.45);
   z-index: 1500;
-  backdrop-filter: blur(2px);
+  backdrop-filter: blur(3px);
 }
 
-.mobile-screen .message-bubble { max-width: 75%; }
+.mobile-screen .message-bubble { max-width: 82%; }
 
 @media (max-width: 768px) {
   .desktop-only { display: none !important; }
   .mobile-only { display: block !important; }
+  /* Контейнер — flex-элемент строки .app-shell: без flex:1 он сжимается
+     по контенту (~55% экрана) вместо полной ширины телефона */
+  .mobile-container.mobile-only { display: flex !important; flex-direction: column; flex: 1; min-width: 0; }
   .auth-view { padding: 0; }
   .auth-card { border-radius: 0; width: 100%; height: 100%; box-shadow: none; border: none; }
+  .messages-wrap { padding: 14px 12px; }
 }
