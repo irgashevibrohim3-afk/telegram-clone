@@ -53,6 +53,11 @@ TC.Messages = (function() {
         renderMessages(list, reset);
         if (reset) lastListSignature = sig;
       }
+      if (reset) {
+        // Открытие чата — сразу к новым сообщениям внизу, даже если лента
+        // не перерисовывалась (тот же чат открыли заново).
+        [els.messages, els.mMessages].forEach(scrollBottomOf);
+      }
       maybeMarkRead(list);
       if (loadOutbox().length) flushOutbox();
       messagesOffset += list.length;
@@ -62,6 +67,17 @@ TC.Messages = (function() {
     } finally {
       loading = false;
     }
+  }
+
+  function scrollBottomOf(container) {
+    // Реально скроллится обёртка .messages-wrap, а не сама лента #messages —
+    // раньше scrollTop ставился узлу, который не прокручивается.
+    const wrap = container ? (container.closest('.messages-wrap') || container) : null;
+    if (!wrap) return;
+    const jump = () => { wrap.scrollTop = wrap.scrollHeight; };
+    jump();
+    requestAnimationFrame(jump);
+    setTimeout(jump, 120);
   }
 
   function renderMessages(list, reset) {
@@ -79,16 +95,17 @@ TC.Messages = (function() {
       if (reset) {
         container.innerHTML = '';
         sorted.forEach(m => container.appendChild(createMessageEl(m)));
-        container.scrollTop = container.scrollHeight;
+        scrollBottomOf(container);
       } else {
         // Подгрузка более старых сообщений: вставляем сверху и сохраняем
-        // позицию прокрутки, чтобы лента не прыгала.
-        const prevHeight = container.scrollHeight;
-        const prevTop = container.scrollTop;
+        // позицию прокрутки обёртки, чтобы лента не прыгала.
+        const wrap = container.closest('.messages-wrap') || container;
+        const prevHeight = wrap.scrollHeight;
+        const prevTop = wrap.scrollTop;
         const frag = document.createDocumentFragment();
         sorted.forEach(m => frag.appendChild(createMessageEl(m)));
         container.insertBefore(frag, container.firstChild);
-        container.scrollTop = prevTop + (container.scrollHeight - prevHeight);
+        wrap.scrollTop = prevTop + (wrap.scrollHeight - prevHeight);
       }
     });
   }
@@ -184,7 +201,7 @@ TC.Messages = (function() {
     [els.messages, els.mMessages].forEach(container => {
       if (!container) return;
       container.appendChild(createMessageEl(m));
-      container.scrollTop = container.scrollHeight;
+      scrollBottomOf(container);
     });
     lastListSignature = '';
     return true;
@@ -243,7 +260,7 @@ TC.Messages = (function() {
     [els.messages, els.mMessages].forEach(c => {
       if (c) {
         c.appendChild(div.cloneNode(true));
-        c.scrollTop = c.scrollHeight;
+        scrollBottomOf(c);
       }
     });
   }
@@ -626,7 +643,7 @@ TC.Messages = (function() {
   }
 
   function scrollToBottom() {
-    [els.messages, els.mMessages].forEach(c => { if (c) c.scrollTop = c.scrollHeight; });
+    [els.messages, els.mMessages].forEach(scrollBottomOf);
   }
 
   return {
