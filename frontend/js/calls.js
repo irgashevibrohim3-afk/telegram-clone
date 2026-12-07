@@ -450,6 +450,7 @@ TC.Calls = {
       return;
     }
     this.incomingOffer = payload;
+    this._callSeq++;
     this.currentChatId = payload.chat_id;
     this.callType = payload.call_type || 'voice';
     const nameEl = document.getElementById('incoming-call-name');

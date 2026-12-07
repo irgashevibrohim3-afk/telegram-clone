@@ -4,7 +4,7 @@ TC.App = (function() {
   let swReloaded = false;
   // Версия этой страницы. Сравнивается с /version.json на сервере:
   // если сервер новее — вкладка обновится сама.
-  const APP_VERSION = 42;
+  const APP_VERSION = 43;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
@@ -95,15 +95,32 @@ TC.App = (function() {
     }
   }
 
+  // Пока пользователь внутри приложения, формы входа ВООБЩЕ нет в документе:
+  // Safari иначе всплывает свою автоподстановку пароля (плашка с Touch ID)
+  // даже по скрытым полям. При выходе (showAuth) форма возвращается на место.
+  let detachedAuthEl = null;
+  function detachAuthView() {
+    const el = document.getElementById('view-auth');
+    if (el && el.isConnected) {
+      detachedAuthEl = el;
+      el.remove();
+    }
+  }
+  function attachAuthView() {
+    if (detachedAuthEl && !detachedAuthEl.isConnected) {
+      const app = document.getElementById('view-app');
+      document.body.insertBefore(detachedAuthEl, app || document.body.firstChild);
+      detachedAuthEl = null;
+    }
+  }
+
   function showApp() {
-    document.getElementById('view-auth').classList.add('hidden');
-    document.getElementById('view-app').classList.remove('hidden');
-    // Safari всплывает автоподстановку сохранённого пароля даже у скрытой
-    // формы входа — гасим её: снимаем фокус и чистим поля авторизации.
     try {
       if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
-      document.querySelectorAll('#view-auth input').forEach((i) => { i.value = ''; i.blur(); });
+      document.querySelectorAll('input[type="password"]').forEach((i) => { i.value = ''; i.blur(); });
     } catch {}
+    detachAuthView();
+    document.getElementById('view-app').classList.remove('hidden');
     if (isMobile()) {
       switchScreen('mobile-chats');
     }
@@ -113,6 +130,7 @@ TC.App = (function() {
   }
 
   function showAuth() {
+    attachAuthView();
     document.getElementById('view-auth').classList.remove('hidden');
     document.getElementById('view-app').classList.add('hidden');
     TC.Api.clearToken();
