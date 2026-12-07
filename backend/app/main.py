@@ -229,7 +229,7 @@ async def update_page(request: Request):
     index_path = os.path.join(_frontend_dir, "index.html")
     if not _frontend_dir or not os.path.isfile(index_path):
         raise HTTPException(status_code=404, detail="Not Found")
-    # Отдаём HTML с уникальными метками ассетов (?v=28&u=<время>): такой URL
+    # Отдаём HTML с уникальными метками ассетов (?v=29&u=<время>): такой URL
     # старый Service Worker гарантированно не найдёт в своём кэше (даже если
     # Safari ignoreSearch ведёт себя странно) и сходит в сеть за свежим файлом.
     # Версию ?v=22 держать в синхронности с version.json / CACHE_NAME в sw.js.
@@ -239,7 +239,7 @@ async def update_page(request: Request):
     with open(index_path, "rb") as f:
         content = f.read()
     stamp = str(int(time.time() * 1000)).encode()
-    content = re.sub(rb"\?v=\d+", b"?v=28&u=" + stamp, content)
+    content = re.sub(rb"\?v=\d+", b"?v=29&u=" + stamp, content)
     return Response(
         content=content,
         media_type="text/html",

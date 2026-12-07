@@ -3,6 +3,8 @@ TC.WS = (function() {
   let ws = null;
   let reconnectTimer = null;
   let reconnectAttempts = 0;
+  let heartbeatTimer = null;
+  let toastTimer = null;
   const queue = [];
 
   function wsUrl() {
@@ -16,6 +18,11 @@ TC.WS = (function() {
       ws = new WebSocket(wsUrl());
       ws.onopen = () => {
         reconnectAttempts = 0;
+        if (toastTimer) {
+          clearTimeout(toastTimer);
+          toastTimer = null;
+        }
+        startHeartbeat();
         while (queue.length) ws.send(queue.shift());
       };
       ws.onmessage = (e) => {
@@ -26,6 +33,7 @@ TC.WS = (function() {
       };
       ws.onclose = () => {
         ws = null;
+        stopHeartbeat();
         scheduleReconnect();
       };
       ws.onerror = () => { ws.close(); };
@@ -34,12 +42,35 @@ TC.WS = (function() {
     }
   }
 
+  function startHeartbeat() {
+    stopHeartbeat();
+    // Пинг каждые 25 секунд: прокси (Render/Cloudflare) рвут простаивающие
+    // WebSocket-соединения — без heartbeat были циклы «потеряно → реконнект».
+    heartbeatTimer = setInterval(() => {
+      if (ws && ws.readyState === WebSocket.OPEN) {
+        try { ws.send(JSON.stringify({ type: 'ping', payload: {} })); } catch {}
+      }
+    }, 25000);
+  }
+
+  function stopHeartbeat() {
+    if (heartbeatTimer) {
+      clearInterval(heartbeatTimer);
+      heartbeatTimer = null;
+    }
+  }
+
   function scheduleReconnect() {
     if (reconnectTimer) clearTimeout(reconnectTimer);
     reconnectAttempts++;
-    const delay = Math.min(1000 * Math.pow(2, reconnectAttempts), 30000);
+    const delay = Math.min(1000 * Math.pow(2, reconnectAttempts - 1), 15000);
     reconnectTimer = setTimeout(connect, delay);
-    TC.UI.showToast(`${TC.I18n.t('connection_lost')} (${reconnectAttempts})`);
+    // Тост — только если отключение затянулось дольше 8 секунд:
+    // короткие обрывы переподключаются молча, без спама на экране.
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => {
+      if (!ws) TC.UI.showToast(TC.I18n.t('connection_lost'));
+    }, 8000);
   }
 
   function send(raw) {
@@ -62,6 +93,26 @@ TC.WS = (function() {
   function sendCallSignal(type, payload) {
     send({ type, payload });
   }
+
+  // Вернулись на вкладку или появилась сеть — подключаемся сразу, не ждём таймер
+  document.addEventListener('visibilitychange', () => {
+    if (!document.hidden && !ws && TC.Api.getToken()) {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      connect();
+    }
+  });
+  window.addEventListener('online', () => {
+    if (!ws && TC.Api.getToken()) {
+      if (reconnectTimer) {
+        clearTimeout(reconnectTimer);
+        reconnectTimer = null;
+      }
+      connect();
+    }
+  });
 
   function handleEvent(msg) {
     switch (msg.type) {

@@ -4,7 +4,7 @@ TC.App = (function() {
   let swReloaded = false;
   // Версия этой страницы. Сравнивается с /version.json на сервере:
   // если сервер новее — вкладка обновится сама.
-  const APP_VERSION = 28;
+  const APP_VERSION = 29;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
