@@ -4,11 +4,15 @@ TC.App = (function() {
   let swReloaded = false;
   // Версия этой страницы. Сравнивается с /version.json на сервере:
   // если сервер новее — вкладка обновится сама.
-  const APP_VERSION = 38;
+  const APP_VERSION = 39;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
-    return window.innerWidth <= 900;
+    // Телефоны с включённой «версией для ПК» дают ширину ~980px —
+    // их спасает сенсорный указатель: на мобильных раскладку берём
+    // и там, иначе десктопная вёрстка сжимается в половину экрана.
+    return window.innerWidth <= 900
+      || (window.innerWidth <= 1100 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
   }
 
   async function init() {
@@ -23,6 +27,26 @@ TC.App = (function() {
     } else {
       showAuth();
     }
+
+    // Открыли внутри Telegram/WeChat: встроенный браузер часто запрещает
+    // камеру/микрофон и режет уведомления — звонки «не соединяются».
+    // Один раз за сессию честно предупреждаем и зовём в обычный браузер.
+    try {
+      const ua = navigator.userAgent || '';
+      if (/TelegramAndroid|Telegram-iOS|MicroMessenger/i.test(ua)
+          && !sessionStorage.getItem('tc_inapp_warned')) {
+        sessionStorage.setItem('tc_inapp_warned', '1');
+        setTimeout(() => {
+          if (TC.Notifications && TC.Notifications.showBanner) {
+            TC.Notifications.showBanner(
+              'Вы открыли Tinsel внутри Telegram',
+              'Звонки и камера здесь могут не работать. Откройте эту ссылку в обычном Chrome или Safari',
+              null
+            );
+          }
+        }, 1500);
+      }
+    } catch {}
 
     if ('serviceWorker' in navigator) {
       // updateViaCache: 'none' — проверять обновления sw.js всегда по сети,

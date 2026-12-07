@@ -73,7 +73,7 @@
 
 .mobile-screen .message-bubble { max-width: 82%; }
 
-@media (max-width: 900px) {
+@media (max-width: 900px), (max-width: 1100px) and (pointer: coarse) {
   .desktop-only { display: none !important; }
   .mobile-only { display: block !important; }
   /* Контейнер — flex-элемент строки .app-shell: без flex:1 он сжимается

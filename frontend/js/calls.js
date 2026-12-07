@@ -244,6 +244,21 @@ TC.Calls = {
     });
   },
 
+  _myId() {
+    try { return (TC.Storage.get('tc_user') || {}).id || 0; } catch { return 0; }
+  },
+
+  _mediaError(type, e) {
+    const name = e && e.name;
+    if (name === 'NotAllowedError') {
+      return 'Микрофон/камера запрещены. Разрешите доступ в браузере. Если открыли внутри Telegram — откройте Tinsel в обычном Chrome: там звонки работают';
+    }
+    if (name === 'NotFoundError' || name === 'OverconstrainedError') {
+      return 'Микрофон или камера не найдены на устройстве';
+    }
+    return type === 'video' ? 'Камера или микрофон недоступны' : 'Микрофон недоступен';
+  },
+
   async _getLocal(type) {
     const audio = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     if (type !== 'video') {
@@ -331,9 +346,18 @@ TC.Calls = {
     this._restartAttempts = 0;
     try {
       this.localStream = await this._getLocal(type);
-    } catch {
-      TC.UI.showToast(type === 'video' ? 'Камера или микрофон недоступны' : 'Микрофон недоступен');
+    } catch (e) {
+      TC.UI.showToast(this._mediaError(type, e));
       this.currentChatId = null;
+      return;
+    }
+    if (this.incomingOffer) {
+      // Пока получали камеру, пришёл входящий звонок: сами не звоним,
+      // входящий уже показан на экране — пусть решает пользователь.
+      this.localStream.getTracks().forEach(t => t.stop());
+      this.localStream = null;
+      this.currentChatId = null;
+      this._isCaller = false;
       return;
     }
     await this._ensurePC();
@@ -358,7 +382,27 @@ TC.Calls = {
   },
 
   async onIncomingOffer(payload) {
-    if (this.pc) {
+    if (this.pc && this.pc.signalingState === 'have-local-offer' && !this.remoteStream) {
+      // Глэр: оба нажали «звонок» одновременно. Уступает тот, у кого
+      // id больше: закрывает свой исходящий и принимает входящий.
+      // Второй встречный offer молча игнорирует (hangup НЕ шлём —
+      // он убьёт звонок собеседника целиком).
+      const polite = this._myId() > (payload.from_user_id || 0);
+      if (!polite) return;
+      try { this.pc.close(); } catch {}
+      this.pc = null;
+      this._stopRinging();
+      if (this._ringTimer) { clearTimeout(this._ringTimer); this._ringTimer = null; }
+      if (this.localStream) {
+        this.localStream.getTracks().forEach(t => t.stop());
+        this.localStream = null;
+      }
+      const win0 = document.getElementById('call-window');
+      if (win0) win0.classList.add('hidden');
+      this._pendingIce = [];
+      this._isCaller = false;
+      // ниже — обычный путь входящего звонка
+    } else if (this.pc) {
       // Offer уже во время звонка — это ICE-restart от звонящего: принимаем
       // его как renegotiation, а не вешаем трубку (иначе переподключение
       // после обрыва умирает на ровном месте).
@@ -412,11 +456,16 @@ TC.Calls = {
     }
     try {
       this.localStream = await this._getLocal(this.callType);
-    } catch {
-      TC.UI.showToast(this.callType === 'video' ? 'Камера или микрофон недоступны' : 'Микрофон недоступен');
+    } catch (e) {
+      TC.UI.showToast(this._mediaError(this.callType, e));
       TC.WS.sendCallSignal('call_hangup', { chat_id: this.currentChatId });
       this.currentChatId = null;
       return;
+    }
+    if (this.pc) {
+      // Страховка от старого pc (гонка исходящего/входящего): закрываем его
+      try { this.pc.close(); } catch {}
+      this.pc = null;
     }
     await this._ensurePC();
     this.localStream.getTracks().forEach(t => this.pc.addTrack(t, this.localStream));

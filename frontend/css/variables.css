@@ -239,3 +239,9 @@ input, select, textarea {
 
 .empty-icon { font-size: 64px; margin-bottom: 16px; }
 .empty-text { color: var(--tg-text-muted); font-size: 16px; text-align: center; }
+
+/* Страховка: SVG-иконка никогда не шире своего контейнера.
+   В Safari/старых WebView svg без явных width/height иногда
+   растягивается на весь экран — атрибуты в разметке + это правило
+   не дают иконкам «взрываться». */
+svg { max-width: 100%; }

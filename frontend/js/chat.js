@@ -241,7 +241,7 @@ TC.Chat = (function() {
     searchTimer = setTimeout(() => runSearch(q), 250);
   }
 
-  const SEARCH_ICON_SVG = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>';
+  const SEARCH_ICON_SVG = '<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg>';
 
   function initSearch() {
     // Кнопка «Поиск» (и мобильная лупа) открывает отдельный экран поиска:

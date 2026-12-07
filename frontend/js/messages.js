@@ -606,7 +606,9 @@ TC.Messages = (function() {
     }
     replyTarget = { id, text, sender: who };
     setReplyBar();
-    const input = window.innerWidth <= 900 ? (els.mInput || els.input) : (els.input || els.mInput);
+    const mobileLayout = window.innerWidth <= 900
+      || (window.innerWidth <= 1100 && window.matchMedia && window.matchMedia('(pointer: coarse)').matches);
+    const input = mobileLayout ? (els.mInput || els.input) : (els.input || els.mInput);
     if (input) input.focus();
   }
 
