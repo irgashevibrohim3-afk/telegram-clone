@@ -11,15 +11,15 @@
   <link rel="manifest" href="/manifest.json" />
   <link rel="apple-touch-icon" href="/icon-192.png" />
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><circle cx='50' cy='50' r='48' fill='%232298f5'/><text x='50' y='60' font-family='Arial' font-size='50' text-anchor='middle' fill='%23ffffff'>T</text></svg>" />
-  <title>Tinsel v43</title>
-  <link rel="stylesheet" href="/css/variables.css?v=43" />
-  <link rel="stylesheet" href="/css/reset.css?v=43" />
-  <link rel="stylesheet" href="/css/layout.css?v=43" />
-  <link rel="stylesheet" href="/css/chat-list.css?v=43" />
-  <link rel="stylesheet" href="/css/chat-window.css?v=43" />
-  <link rel="stylesheet" href="/css/auth.css?v=43" />
-  <link rel="stylesheet" href="/css/profile.css?v=43" />
-  <link rel="stylesheet" href="/css/mobile.css?v=43" />
+  <title>Tinsel v44</title>
+  <link rel="stylesheet" href="/css/variables.css?v=44" />
+  <link rel="stylesheet" href="/css/reset.css?v=44" />
+  <link rel="stylesheet" href="/css/layout.css?v=44" />
+  <link rel="stylesheet" href="/css/chat-list.css?v=44" />
+  <link rel="stylesheet" href="/css/chat-window.css?v=44" />
+  <link rel="stylesheet" href="/css/auth.css?v=44" />
+  <link rel="stylesheet" href="/css/profile.css?v=44" />
+  <link rel="stylesheet" href="/css/mobile.css?v=44" />
 
   <!-- Самообновление страницы. Работает ДО загрузки остальных скриптов.
        Старая версия Service Worker отдаёт страницу из кэша и не спрашивает
@@ -41,7 +41,7 @@
   </script>
   <script>
     (function () {
-      var MINE = 43;
+      var MINE = 44;
       function check() {
         if (typeof fetch !== 'function') return;   // очень старые окружения
         fetch('/version.json?t=' + Date.now(), { cache: 'no-store' })
@@ -138,7 +138,7 @@
 
       <div class="sidebar-footer">
         <div id="badge-unread" class="badge hidden">0</div>
-        <span class="sidebar-version">Tinsel v43</span>
+        <span class="sidebar-version">Tinsel v44</span>
       </div>
     </aside>
 
@@ -161,8 +161,6 @@
           <div class="chat-actions">
             <button class="icon-btn" id="btn-pin-message" title="Закреплённые"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 3.5h6V9l2.4 3H6.6L9 9V3.5Z"/><path d="M12 12v8.5"/></svg></button>
             <button class="icon-btn" id="btn-search-chat" title="Поиск в чате"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" width="18" height="18"><circle cx="11" cy="11" r="7"/><path d="m20.5 20.5-4-4"/></svg></button>
-            <button class="icon-btn" id="btn-call-voice" title="Аудиозвонок"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
-            <button class="icon-btn" id="btn-call-video" title="Видеозвонок"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 8.5 16 12l6 3.5v-7Z"/><rect x="2.5" y="6" width="13.5" height="12" rx="2.5"/></svg></button>
             <button class="icon-btn" id="btn-attach" title="Вложение"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21.4 11.05l-9.19 9.19a6 6 0 0 1-8.49-8.49l9.19-9.19a4 4 0 0 1 5.66 5.66l-9.2 9.19a2 2 0 0 1-2.83-2.83l8.49-8.48"/></svg></button>
             <button class="icon-btn" id="btn-chat-options" title="Еще"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>
           </div>
@@ -253,8 +251,6 @@
           </div>
           <div class="mobile-title" id="m-chat-title">Чат</div>
           <div class="mobile-actions">
-            <button class="icon-btn" id="m-btn-call-voice" title="Аудиозвонок"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
-            <button class="icon-btn" id="m-btn-call-video" title="Видеозвонок"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 8.5 16 12l6 3.5v-7Z"/><rect x="2.5" y="6" width="13.5" height="12" rx="2.5"/></svg></button>
             <button class="icon-btn" id="m-btn-chat-options" title="Еще"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="5" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.6" fill="currentColor" stroke="none"/><circle cx="12" cy="19" r="1.6" fill="currentColor" stroke="none"/></svg></button>
           </div>
         </header>
@@ -474,41 +470,19 @@
     </div>
   </div>
 
-  <div id="incoming-call" class="call-modal hidden">
-    <div class="call-card">
-      <div class="call-avatar"><svg width="72" height="72" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7 7 0 0 1 14 0"/></svg></div>
-      <div id="incoming-call-name" class="call-name">Звонок</div>
-      <div class="call-sub">Входящий звонок</div>
-      <div class="call-actions">
-        <button id="btn-call-decline" class="call-btn decline" title="Отклонить"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
-        <button id="btn-call-answer" class="call-btn answer" title="Ответить"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
-      </div>
-    </div>
-  </div>
-
-  <div id="call-window" class="call-window hidden">
-    <video id="call-remote-video" autoplay muted playsinline></video>
-    <audio id="call-remote-audio" autoplay></audio>
-    <div id="call-avatar-big" class="call-avatar-big hidden"><svg width="60" height="60" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="3.6"/><path d="M5 20.5a7 7 0 0 1 14 0"/></svg></div>
-    <video id="call-local-video" autoplay muted playsinline></video>
-    <div class="call-status" id="call-status">Звоним…</div>
-    <button id="btn-call-hangup" class="call-btn decline call-hangup-btn" title="Завершить"><svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M22 16.92v3a2 2 0 0 1-2.18 2 19.79 19.79 0 0 1-8.63-3.07 19.5 19.5 0 0 1-6-6A19.79 19.79 0 0 1 2.12 4.18 2 2 0 0 1 4.11 2h3a2 2 0 0 1 2 1.72c.127.96.361 1.903.7 2.81a2 2 0 0 1-.45 2.11L8.09 9.91a16 16 0 0 0 6 6l1.27-1.27a2 2 0 0 1 2.11-.45c.907.339 1.85.573 2.81.7A2 2 0 0 1 22 16.92z"/></svg></button>
-  </div>
-
   <div id="circle-preview" class="circle-preview hidden"><video autoplay muted playsinline></video></div>
 
-  <script src="/js/i18n.js?v=43"></script>
-  <script src="/js/storage.js?v=43"></script>
-  <script src="/js/api.js?v=43"></script>
-  <script src="/js/ws.js?v=43"></script>
-  <script src="/js/notifications.js?v=43"></script>
-  <script src="/js/drafts.js?v=43"></script>
-  <script src="/js/media.js?v=43"></script>
-  <script src="/js/calls.js?v=43"></script>
-  <script src="/js/ui.js?v=43"></script>
-  <script src="/js/auth.js?v=43"></script>
-  <script src="/js/chat.js?v=43"></script>
-  <script src="/js/messages.js?v=43"></script>
-  <script src="/js/app.js?v=43"></script>
+  <script src="/js/i18n.js?v=44"></script>
+  <script src="/js/storage.js?v=44"></script>
+  <script src="/js/api.js?v=44"></script>
+  <script src="/js/ws.js?v=44"></script>
+  <script src="/js/notifications.js?v=44"></script>
+  <script src="/js/drafts.js?v=44"></script>
+  <script src="/js/media.js?v=44"></script>
+  <script src="/js/ui.js?v=44"></script>
+  <script src="/js/auth.js?v=44"></script>
+  <script src="/js/chat.js?v=44"></script>
+  <script src="/js/messages.js?v=44"></script>
+  <script src="/js/app.js?v=44"></script>
 </body>
 </html>
