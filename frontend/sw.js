@@ -1,7 +1,7 @@
 // Кэш-версия. При каждом изменении JS/CSS в её номере надо поднимать единицу —
 // иначе старые файлы останутся в кэше и на сервере появятся правки,
 // а в браузере продолжит работать старая версия.
-const CACHE_NAME = "telegram-clone-v23";
+const CACHE_NAME = "telegram-clone-v24";
 
 const STATIC_ASSETS = [
   "/",
@@ -71,6 +71,12 @@ self.addEventListener("fetch", (event) => {
   event.respondWith(
     fetch(request, { cache: "no-cache" })
       .then((resp) => {
+        // 502 от Render при пробуждении бесплатного сервера — не показываем
+        // пользователю чужую страницу ошибки: уходим в офлайн-логику ниже
+        // (кэш приложения или наша страница «Нет сети»).
+        if (resp && resp.status >= 500) {
+          throw new Error("Server " + resp.status);
+        }
         if (resp && resp.ok) {
           const clone = resp.clone();
           caches.open(CACHE_NAME).then((cache) => cache.put(request, clone));
