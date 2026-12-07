@@ -19,6 +19,7 @@ TC.Calls = {
   _isCaller: false,
   _restartAttempts: 0,
   _restarting: false,
+  _callSeq: 0,
 
   _supported() {
     return !!(window.RTCPeerConnection && navigator.mediaDevices && navigator.mediaDevices.getUserMedia);
@@ -78,12 +79,9 @@ TC.Calls = {
       { urls: 'stun:stun1.l.google.com:19302' },
       { urls: 'stun:stun.nextcloud.com:443' },
     ];
-    // Классический демо-TURN Metered (логин/пароль — именно openrelayproject;
-    // раньше тут ошибочно стояло имя хоста, и TURN всегда отклонял вход).
-    const classic = { username: 'openrelayproject', credential: 'openrelayproject' };
-    servers.push({ urls: 'turn:openrelay.metered.ca:80', ...classic });
-    servers.push({ urls: 'turn:openrelay.metered.ca:3478', ...classic });
-    servers.push({ urls: 'turns:openrelay.metered.ca:443?transport=tcp', ...classic });
+    // Классический домен openrelay.metered.ca больше не существует
+    // (DNS по всему миру указывает в 192.0.2.1 — TEST-NET): его записи
+    // только тормозили ICE таймаутами TCP, поэтому не используем.
     // Живой вариант Metered — staticauth с HMAC-доступом (секрет публичный,
     // так устроен их демо-доступ): username = "<unix-время+сутки>:tinsel",
     // credential = base64(HMAC-SHA1(secret, username)). Без WebCrypto
@@ -296,6 +294,9 @@ TC.Calls = {
     const avatar = document.getElementById('call-avatar-big');
     const status = document.getElementById('call-status');
     if (win) win.classList.remove('hidden');
+    // Экраны звонка взаимоисключающие: окно звонка прячет модалку входящего
+    const inc0 = document.getElementById('incoming-call');
+    if (inc0) inc0.classList.add('hidden');
     if (remote) {
       remote.classList.toggle('hidden', type !== 'video');
       remote.srcObject = null;
@@ -344,28 +345,45 @@ TC.Calls = {
     this._isCaller = true;
     this._pendingIce = [];
     this._restartAttempts = 0;
+    const seq = ++this._callSeq;
+    let fetchedStream;
     try {
-      this.localStream = await this._getLocal(type);
+      fetchedStream = await this._getLocal(type);
     } catch (e) {
       TC.UI.showToast(this._mediaError(type, e));
       this.currentChatId = null;
       return;
     }
-    if (this.incomingOffer) {
-      // Пока получали камеру, пришёл входящий звонок: сами не звоним,
-      // входящий уже показан на экране — пусть решает пользователь.
-      this.localStream.getTracks().forEach(t => t.stop());
-      this.localStream = null;
-      this.currentChatId = null;
-      this._isCaller = false;
+    if (seq !== this._callSeq || this.incomingOffer || this.pc) {
+      // Пока получали камеру, пришёл входящий или его уже приняли:
+      // сами не звоним. В Safari разрешения камеры/микрофона могут
+      // занимать секунды — без этой проверки два звонка шли одновременно
+      // и оба экрана оставались на экране.
+      fetchedStream.getTracks().forEach(t => t.stop());
+      if (this.localStream === fetchedStream) this.localStream = null;
+      if (seq === this._callSeq) {
+        this.currentChatId = null;
+        this._isCaller = false;
+      }
       return;
     }
+    this.localStream = fetchedStream;
+    const myStream = this.localStream;
+    const abortMine = () => {
+      myStream.getTracks().forEach(t => t.stop());
+      if (this.localStream === myStream) this.localStream = null;
+      if (seq === this._callSeq) this._isCaller = false;
+      return;
+    };
     await this._ensurePC();
-    this.localStream.getTracks().forEach(t => this.pc.addTrack(t, this.localStream));
+    if (seq !== this._callSeq || this.incomingOffer || !this.pc) return abortMine();
+    myStream.getTracks().forEach(t => this.pc.addTrack(t, myStream));
     this._applyBitrates();
     this._showCallWindow(type, TC.Chat.currentChatTitle || '');
     const offer = await this.pc.createOffer();
+    if (seq !== this._callSeq || !this.pc) return abortMine();
     await this.pc.setLocalDescription(offer);
+    if (seq !== this._callSeq || !this.pc) return abortMine();
     TC.WS.sendCallSignal('call_offer', {
       chat_id: chatId,
       call_type: type,
@@ -382,7 +400,7 @@ TC.Calls = {
   },
 
   async onIncomingOffer(payload) {
-    if (this.pc && this.pc.signalingState === 'have-local-offer' && !this.remoteStream) {
+    if (this.pc && !this.remoteStream) {
       // Глэр: оба нажали «звонок» одновременно. Уступает тот, у кого
       // id больше: закрывает свой исходящий и принимает входящий.
       // Второй встречный offer молча игнорирует (hangup НЕ шлём —
@@ -401,12 +419,15 @@ TC.Calls = {
       if (win0) win0.classList.add('hidden');
       // _pendingIce НЕ чистим: там кандидаты звонящего, они понадобятся
       // после ответа (flush в answerCall).
+      this._callSeq++;
       this._isCaller = false;
       // ниже — обычный путь входящего звонка
     } else if (this.pc) {
       // Offer уже во время звонка — это ICE-restart от звонящего: принимаем
       // его как renegotiation, а не вешаем трубку (иначе переподключение
-      // после обрыва умирает на ровном месте).
+      // после обрыва умирает на ровном месте). Только из stable:
+      // в промежуточных состояниях такой offer — гонка, её не трогаем.
+      if (this.pc.signalingState !== 'stable') return;
       if (payload && payload.sdp) {
         try {
           await this.pc.setRemoteDescription(payload.sdp);
@@ -433,6 +454,8 @@ TC.Calls = {
     this.callType = payload.call_type || 'voice';
     const nameEl = document.getElementById('incoming-call-name');
     if (nameEl) nameEl.textContent = payload.from_name || 'Собеседник';
+    const cw0 = document.getElementById('call-window');
+    if (cw0) cw0.classList.add('hidden');
     const modal = document.getElementById('incoming-call');
     if (modal) modal.classList.remove('hidden');
     this._startRinging('incoming');
@@ -450,6 +473,7 @@ TC.Calls = {
     this.incomingOffer = null;
     this._isCaller = false;
     this._restartAttempts = 0;
+    const seq = ++this._callSeq;
     if (!this._supported()) {
       TC.UI.showToast('Звонки не поддерживаются в этом браузере');
       TC.WS.sendCallSignal('call_hangup', { chat_id: this.currentChatId });
@@ -461,6 +485,14 @@ TC.Calls = {
       TC.UI.showToast(this._mediaError(this.callType, e));
       TC.WS.sendCallSignal('call_hangup', { chat_id: this.currentChatId });
       this.currentChatId = null;
+      return;
+    }
+    if (seq !== this._callSeq) {
+      // За время получения камеры звонок отменили/отклонили — не воскресаем его
+      if (this.localStream) {
+        this.localStream.getTracks().forEach(t => t.stop());
+        this.localStream = null;
+      }
       return;
     }
     if (this.pc) {
@@ -475,7 +507,9 @@ TC.Calls = {
     try {
       await this.pc.setRemoteDescription(offer.sdp);
       this._flushIce();
+      if (seq !== this._callSeq) return;
       const answer = await this.pc.createAnswer();
+      if (seq !== this._callSeq) return;
       await this.pc.setLocalDescription(answer);
     } catch {
       this.hangup(false);
@@ -488,6 +522,7 @@ TC.Calls = {
   },
 
   declineCall() {
+    this._callSeq++;
     this._stopRinging();
     const modal = document.getElementById('incoming-call');
     if (modal) modal.classList.add('hidden');
@@ -524,6 +559,7 @@ TC.Calls = {
   },
 
   hangup(remote = false) {
+    this._callSeq++;
     this._stopRinging();
     if (this._ringTimer) {
       clearTimeout(this._ringTimer);

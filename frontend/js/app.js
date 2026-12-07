@@ -4,7 +4,7 @@ TC.App = (function() {
   let swReloaded = false;
   // Версия этой страницы. Сравнивается с /version.json на сервере:
   // если сервер новее — вкладка обновится сама.
-  const APP_VERSION = 40;
+  const APP_VERSION = 42;
   const screens = ['mobile-chats', 'mobile-chat', 'mobile-contacts', 'mobile-profile'];
 
   function isMobile() {
@@ -98,6 +98,12 @@ TC.App = (function() {
   function showApp() {
     document.getElementById('view-auth').classList.add('hidden');
     document.getElementById('view-app').classList.remove('hidden');
+    // Safari всплывает автоподстановку сохранённого пароля даже у скрытой
+    // формы входа — гасим её: снимаем фокус и чистим поля авторизации.
+    try {
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      document.querySelectorAll('#view-auth input').forEach((i) => { i.value = ''; i.blur(); });
+    } catch {}
     if (isMobile()) {
       switchScreen('mobile-chats');
     }
