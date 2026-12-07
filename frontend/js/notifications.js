@@ -7,8 +7,54 @@ TC.Notifications = {
     document.getElementById('settings-push-btn')?.addEventListener('click', () => this.registerPush());
     document.getElementById('m-btn-push')?.addEventListener('click', () => this.registerPush());
   },
+  showBanner(title, body, chatId) {
+    // Всплывающее уведомление внутри приложения (как в Telegram):
+    // видно, даже если сообщение пришло не в открытый сейчас чат.
+    const old = document.getElementById('inapp-banner');
+    if (old) old.remove();
+    const el = document.createElement('div');
+    el.id = 'inapp-banner';
+    el.className = 'inapp-banner';
+    el.innerHTML = '<div class="inapp-banner-title"></div><div class="inapp-banner-body"></div>';
+    el.querySelector('.inapp-banner-title').textContent = title;
+    el.querySelector('.inapp-banner-body').textContent = body;
+    el.addEventListener('click', async () => {
+      el.remove();
+      if (chatId && TC.Chat) {
+        await TC.Chat.loadChats();
+        const item = document.querySelector(
+          `#chat-list .chat-item[data-chat-id="${chatId}"], #m-chat-list .chat-item[data-chat-id="${chatId}"]`
+        );
+        if (item) item.click();
+      }
+    });
+    document.body.appendChild(el);
+    setTimeout(() => el.remove(), 6000);
+  },
+
   playSound() {
-    try { this.audio.play().catch(() => {}); } catch {}
+    try {
+      const Ctx = window.AudioContext || window.webkitAudioContext;
+      if (!Ctx) {
+        if (this.audio) this.audio.play().catch(() => {});
+        return;
+      }
+      this._actx = this._actx || new Ctx();
+      if (this._actx.state === 'suspended') this._actx.resume().catch(() => {});
+      const t = this._actx.currentTime;
+      const osc = this._actx.createOscillator();
+      const gain = this._actx.createGain();
+      osc.type = 'sine';
+      osc.frequency.value = 880;
+      gain.gain.setValueAtTime(0.12, t);
+      gain.gain.exponentialRampToValueAtTime(0.001, t + 0.25);
+      osc.connect(gain);
+      gain.connect(this._actx.destination);
+      osc.start(t);
+      osc.stop(t + 0.26);
+    } catch {
+      try { if (this.audio) this.audio.play().catch(() => {}); } catch {}
+    }
   },
   updateTitleBadge() {
     const count = TC.Storage.get('tc_unread_total', 0);
@@ -44,7 +90,14 @@ TC.Notifications = {
       TC.UI.showToast(TC.I18n.t('push_subscribed'));
       return true;
     } catch (err) {
-      TC.UI.showToast(TC.I18n.t('push_error'));
+      const ua = navigator.userAgent || '';
+      const isSafari = /Safari/.test(ua) && !/Chrome|Chromium|Edg/.test(ua);
+      const standalone = window.matchMedia && window.matchMedia('(display-mode: standalone)').matches;
+      if (isSafari && !standalone) {
+        TC.UI.showToast('В Safari на Маке push работает после установки: «Файл» → «Добавить в док», затем включите уведомления в установленном приложении', 6000);
+      } else {
+        TC.UI.showToast(TC.I18n.t('push_error'));
+      }
       return false;
     }
   },

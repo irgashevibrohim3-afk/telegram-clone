@@ -6,6 +6,7 @@ from app.database import get_db
 from app.deps import get_current_user, ensure_chat_member, ensure_message_owner_or_member
 from app.models.user import User
 from app.models.message import Message
+from app.models.message_pin import MessagePin
 from app.models.chat_member import ChatMember
 from app.services.message_service import (
     send_message,
@@ -354,6 +355,30 @@ async def search_messages_endpoint(
     else:
         users = {}
 
+    return [_message_to_out(m, users.get(m.sender_id)) for m in messages]
+
+
+@router.get("/pinned", response_model=List[MessageOut])
+async def list_pinned_messages(
+    chat_id: int = Query(...),
+    current_user: User = Depends(get_current_user),
+    db: AsyncSession = Depends(get_db),
+):
+    """Закреплённые сообщения чата (для панели 📌 в шапке)."""
+    await ensure_chat_member(db, current_user, chat_id)
+    result = await db.execute(
+        select(Message)
+        .join(MessagePin, MessagePin.message_id == Message.id)
+        .where(MessagePin.chat_id == chat_id, Message.deleted_at.is_(None))
+        .order_by(MessagePin.pinned_at.desc())
+    )
+    messages = result.scalars().unique().all()
+
+    sender_ids = {m.sender_id for m in messages}
+    users = {}
+    if sender_ids:
+        r = await db.execute(select(User).where(User.id.in_(sender_ids)))
+        users = {u.id: u for u in r.scalars().all()}
     return [_message_to_out(m, users.get(m.sender_id)) for m in messages]
 
 

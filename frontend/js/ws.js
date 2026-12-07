@@ -72,6 +72,13 @@ TC.WS = (function() {
         TC.Notifications.playSound();
         TC.Notifications.showNotification(msg.payload.sender_name || TC.I18n.t('notification_title'), msg.payload.text || TC.I18n.t('notification_body'));
         TC.Chat.loadChats();
+        if (msg.payload.chat_id !== TC.Chat.currentChatId && TC.Notifications.showBanner) {
+          TC.Notifications.showBanner(
+            msg.payload.sender_name || TC.I18n.t('app_name'),
+            msg.payload.text || '📎 Вложение',
+            msg.payload.chat_id
+          );
+        }
         break;
       case 'message_edited':
       case 'message_deleted':

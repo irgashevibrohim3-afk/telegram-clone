@@ -8,6 +8,7 @@ TC.UI = {
     this.initInstall();
     this.initContextMenu();
     this.initModals();
+    this.initChatHeader();
     this.initTypingIndicator();
   },
   initTheme() {
@@ -358,6 +359,156 @@ TC.UI = {
       }
     });
   },
+  initChatHeader() {
+    // 📌 Закреплённые сообщения чата
+    document.getElementById('btn-pin-message')?.addEventListener('click', () => this.togglePinnedBar());
+    // 🔍 Поиск сообщений в текущем чате
+    document.getElementById('btn-search-chat')?.addEventListener('click', () => this.searchInChat());
+    // ⋮ Меню чата (десктоп и мобильный)
+    ['btn-chat-options', 'm-btn-chat-options'].forEach(id => {
+      document.getElementById(id)?.addEventListener('click', (e) => {
+        e.stopPropagation();
+        this.showChatOptions(e.currentTarget);
+      });
+    });
+    // Крестики у плашек закреплённого
+    document.getElementById('btn-close-pinned')?.addEventListener('click', () => {
+      document.getElementById('pinned-bar')?.classList.add('hidden');
+    });
+    document.getElementById('m-btn-close-pinned')?.addEventListener('click', () => {
+      document.getElementById('m-pinned-bar')?.classList.add('hidden');
+    });
+  },
+
+  async togglePinnedBar() {
+    const cid = TC.Chat.currentChatId;
+    if (!cid) return;
+    const bar = document.getElementById('pinned-bar');
+    if (bar && !bar.classList.contains('hidden')) {
+      bar.classList.add('hidden');
+      document.getElementById('m-pinned-bar')?.classList.add('hidden');
+      return;
+    }
+    try {
+      const pins = await TC.Api.get(`/messages/pinned?chat_id=${cid}`);
+      if (!pins || !pins.length) {
+        TC.UI.showToast('В этом чате нет закреплённых сообщений');
+        return;
+      }
+      const text = pins[0].text || pins[0].media_file_name || 'Вложение';
+      ['pinned-text', 'm-pinned-text'].forEach(id => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = '📌 ' + text;
+      });
+      document.getElementById('pinned-bar')?.classList.remove('hidden');
+      document.getElementById('m-pinned-bar')?.classList.remove('hidden');
+    } catch {
+      TC.UI.showToast('Не удалось загрузить закреплённые');
+    }
+  },
+
+  async searchInChat() {
+    const cid = TC.Chat.currentChatId;
+    if (!cid) return;
+    const q = prompt('Найти в чате:');
+    if (!q || !q.trim()) return;
+    try {
+      const res = await TC.Api.get(`/messages/search?q=${encodeURIComponent(q.trim())}&chat_id=${cid}`);
+      const list = Array.isArray(res) ? res : [];
+      if (!list.length) {
+        TC.UI.showToast('Ничего не найдено');
+        return;
+      }
+      TC.UI.showToast(`Найдено: ${list.length}`);
+      const el = document.querySelector(`.message[data-message-id="${list[0].id}"]`);
+      if (el) {
+        el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+        el.classList.add('flash');
+        setTimeout(() => el.classList.remove('flash'), 1300);
+      } else {
+        TC.UI.showToast('Сообщение не на экране — обнови чат');
+      }
+    } catch {
+      TC.UI.showToast('Ошибка поиска');
+    }
+  },
+
+  showChatOptions(anchor) {
+    document.querySelector('.chat-options-menu')?.remove();
+    const menu = document.createElement('div');
+    menu.className = 'context-menu chat-options-menu';
+    menu.innerHTML = `
+      <div class="cm-item" data-op="info">Информация о чате</div>
+      <div class="cm-item" data-op="pinned">Закреплённые сообщения</div>
+      <div class="cm-item" data-op="clear">Очистить переписку (для меня)</div>`;
+    document.body.appendChild(menu);
+    const r = anchor.getBoundingClientRect();
+    menu.style.position = 'fixed';
+    menu.style.top = (r.bottom + 6) + 'px';
+    menu.style.right = Math.max(8, window.innerWidth - r.right) + 'px';
+    menu.style.left = 'auto';
+    const close = () => {
+      menu.remove();
+      document.removeEventListener('click', outside);
+    };
+    const outside = (e) => {
+      if (!menu.contains(e.target)) close();
+    };
+    setTimeout(() => document.addEventListener('click', outside), 0);
+    menu.addEventListener('click', async (e) => {
+      const op = e.target.dataset ? e.target.dataset.op : null;
+      close();
+      if (!op) return;
+      if (op === 'info') await this.chatInfo();
+      else if (op === 'pinned') await this.togglePinnedBar();
+      else if (op === 'clear') await this.clearChatHistory();
+    });
+  },
+
+  async chatInfo() {
+    const cid = TC.Chat.currentChatId;
+    if (!cid) return;
+    try {
+      const members = await TC.Api.get(`/chats/${cid}/members`);
+      const me = TC.Storage.get('tc_user');
+      const other = (members || []).find(m => !me || m.user_id !== me.id);
+      const lines = [TC.Chat.currentChatTitle || 'Чат'];
+      if (other) {
+        lines.push(`@${other.username}`);
+        lines.push(other.is_online ? 'Онлайн' : 'Был недавно');
+      }
+      lines.push(`Участников: ${(members || []).length}`);
+      alert(lines.join('\n'));
+    } catch {
+      TC.UI.showToast('Не удалось загрузить информацию');
+    }
+  },
+
+  async clearChatHistory() {
+    const cid = TC.Chat.currentChatId;
+    if (!cid) return;
+    if (!confirm('Очистить переписку? Сообщения исчезнут только у тебя.')) return;
+    try {
+      const ids = [];
+      let offset = 0;
+      while (true) {
+        const list = await TC.Api.get(`/messages?chat_id=${cid}&limit=100&offset=${offset}`);
+        if (!list || !list.length) break;
+        list.forEach(m => ids.push(m.id));
+        if (list.length < 100) break;
+        offset += list.length;
+      }
+      for (const id of ids) {
+        try { await TC.Api.del(`/messages/${id}?for_all=false`); } catch {}
+      }
+      TC.Messages.loadMessages(cid);
+      TC.Chat.loadChats();
+      TC.UI.showToast('Переписка очищена');
+    } catch {
+      TC.UI.showToast('Не удалось очистить переписку');
+    }
+  },
+
   initTypingIndicator() {
     ['message-input', 'm-message-input'].forEach(id => {
       const el = document.getElementById(id);

@@ -330,3 +330,21 @@ img.media-preview { cursor: zoom-in; }
   left: 50%;
   transform: translateX(-50%) rotate(135deg);
 }
+.inapp-banner {
+  position: fixed;
+  top: 14px;
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: 6000;
+  background: var(--tg-card-bg);
+  color: var(--tg-text);
+  border: 1px solid var(--tg-border);
+  border-radius: 14px;
+  box-shadow: 0 8px 30px rgba(0,0,0,0.35);
+  padding: 10px 16px;
+  max-width: 92vw;
+  min-width: 240px;
+  cursor: pointer;
+}
+.inapp-banner-title { font-weight: 700; font-size: 14px; }
+.inapp-banner-body { font-size: 13px; color: var(--tg-text-secondary); margin-top: 2px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }

@@ -12,6 +12,7 @@ TC.Calls = {
   callType: 'voice',
   incomingOffer: null,
   _timerInt: null,
+  _ringTimer: null,
   _startedAt: 0,
 
   _supported() {
@@ -122,6 +123,13 @@ TC.Calls = {
       call_type: type,
       sdp: this._localDesc(this.pc.localDescription),
     });
+    // Никто не ответил за 30 секунд — завершаем сами
+    this._ringTimer = setTimeout(() => {
+      if (this.pc && !this.remoteStream) {
+        TC.UI.showToast('Нет ответа');
+        this.hangup(false);
+      }
+    }, 30000);
   },
 
   onIncomingOffer(payload) {
@@ -189,6 +197,10 @@ TC.Calls = {
   },
 
   async onAnswer(payload) {
+    if (this._ringTimer) {
+      clearTimeout(this._ringTimer);
+      this._ringTimer = null;
+    }
     if (this.pc && payload && payload.sdp) {
       try { await this.pc.setRemoteDescription(payload.sdp); } catch {}
     }
@@ -201,6 +213,10 @@ TC.Calls = {
   },
 
   hangup(remote = false) {
+    if (this._ringTimer) {
+      clearTimeout(this._ringTimer);
+      this._ringTimer = null;
+    }
     if (!remote && this.currentChatId) {
       TC.WS.sendCallSignal('call_hangup', { chat_id: this.currentChatId });
     }
